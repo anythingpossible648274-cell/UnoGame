@@ -68,7 +68,9 @@
     #flyLayer { position: fixed; inset: 0; pointer-events: none; z-index: 150; overflow: hidden; }
     .flying-card {
       position: fixed; width: 68px; height: 102px;
+      will-change: transform, opacity;
       transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.95s ease;
+      filter: drop-shadow(0 14px 20px rgba(0,0,0,0.45));
     }
 
     /* Toast & Splash */
@@ -96,7 +98,7 @@
       100% { opacity: 0; transform: scale(1.3) rotate(-2deg); }
     }
 
-    /* Top Right Global Controls (Always accessible Fullscreen) */
+    /* Top Right Global Controls */
     .global-controls {
       position: fixed; top: 8px; right: 10px; z-index: 210; display: flex; gap: 6px;
     }
@@ -106,7 +108,7 @@
     }
     .pill-btn.off { opacity: 0.5; }
 
-    /* HOME LOBBY (Landscape optimized) */
+    /* HOME LOBBY */
     #lobby {
       position: relative; z-index: 10; flex: 1;
       display: flex; align-items: center; justify-content: center; gap: 36px; padding: 16px;
@@ -134,7 +136,7 @@
     .btn-green { background: linear-gradient(180deg, #4ade80, #16a34a); color: white; padding: 11px; font-size: 0.95rem; box-shadow: 0 4px 0 #15803d; }
     .btn-yellow { background: linear-gradient(180deg, #fde047, #f59e0b); color: #0f172a; padding: 12px 34px; font-size: 1.05rem; box-shadow: 0 5px 0 #b45309; border: 2px solid #fff; }
 
-    /* CREATE ROOM MODAL (Matches Screenshot!) */
+    /* CREATE ROOM MODAL */
     .modal-bg {
       position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px);
       display: none; align-items: center; justify-content: center; z-index: 180; padding: 14px;
@@ -179,7 +181,7 @@
       content: '✓'; position: absolute; bottom: 2px; right: 4px; color: #16a34a; font-weight: 900; font-size: 0.8rem;
     }
 
-    /* PREMIUM WAITING ROOM (Matches Screenshot!) */
+    /* PREMIUM WAITING ROOM */
     #waitingRoom {
       position: relative; z-index: 15; display: none; flex-direction: column;
       height: 100dvh; padding: 10px 16px;
@@ -196,7 +198,7 @@
     .wr-avatar {
       width: 78px; height: 78px; border-radius: 16px;
       background: rgba(14, 165, 233, 0.35); border: 3px solid rgba(255,255,255,0.55);
-      display: flex; align-items: center; justify-content: center; font-size: 2.2rem; position: relative;
+      display: flex; align-items: center; justify-content: center; font-size: 2.3rem; position: relative;
     }
     .wr-avatar.filled { background: linear-gradient(135deg, #f8fafc, #cbd5e1); border-color: #fde047; box-shadow: 0 0 18px rgba(253,224,71,0.55); }
     .wr-avatar.host::before { content: '👑'; position: absolute; top: -14px; left: -10px; font-size: 1.3rem; transform: rotate(-18deg); }
@@ -228,7 +230,7 @@
     .opp-tr { top: 8%; right: 20%; }
     .avatar-box {
       width: 48px; height: 48px; border-radius: 12px; background: linear-gradient(135deg,#f8fafc,#cbd5e1);
-      border: 3px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 1.4rem;
+      border: 3px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;
     }
     .avatar-box.active-turn { border-color: #fde047; box-shadow: 0 0 18px #fde047; }
     .name-tag { background: rgba(15,23,42,0.78); color: #fff; font-size: 0.66rem; font-weight: 800; padding: 1px 7px; border-radius: 8px; }
@@ -400,7 +402,7 @@
     </div>
 
     <div class="wr-bottom">
-      <button class="pill-btn" style="font-size:1.2rem; border-radius:50%; padding:8px 12px;" onclick="showToast('Hi! 👋')">😊</button>
+      <button class="pill-btn" style="font-size:1.2rem; border-radius:50%; padding:8px 12px;" onclick="showToast('Hi! 😊')">😊</button>
       <button class="btn-yellow" id="wrStartBtn" onclick="startGame()">Start</button>
       <div id="wrWaitText" style="font-weight:800; display:none;">Waiting for host to start...</div>
     </div>
@@ -456,6 +458,7 @@
     const socket = io();
     let currentState = null;
     let pendingWildIndex = null;
+    let pendingTopCardTimer = null;
 
     const cfg = {
       totalTime: '5',
@@ -466,14 +469,12 @@
       specialCards: { discardAll: false, doubleDiscardAll: false, wildTrick: false, timeBalloon: false, wildPunch: false, colorChallenge: false }
     };
 
-    const AVATARS = ['😎', '🦊', '🐯', '🐼', '🐵'];
     const COLOR_HEX = {
       red: '#ef4444', blue: '#3b82f6', green: '#22c55e', yellow: '#eab308',
       pink: '#ec4899', teal: '#14b8a6', purple: '#9333ea', orange: '#f97316',
       wild: '#111827'
     };
 
-    // Fullscreen toggle
     function toggleFullscreen() {
       if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen?.().catch(() => {});
@@ -484,7 +485,6 @@
       }
     }
 
-    // Create Room UI
     function openCreateModal() { initAudio(); document.getElementById('createModal').style.display = 'flex'; }
     function closeCreateModal() { document.getElementById('createModal').style.display = 'none'; }
     function setCfg(key, val) {
@@ -547,9 +547,9 @@
       }
     }
 
-    // Realistic 1-Second Flying Card Animation
-    function runFlyAnimation(anim) {
-      if (!anim) return;
+    // FIXED: Smooth ~1-Second Flying Card Animation with forced reflow
+    function runFlyAnimation(anim, onLand) {
+      if (!anim) { if (onLand) onLand(); return; }
       const layer = document.getElementById('flyLayer');
       const deckRect = document.getElementById('drawDeckWrap').getBoundingClientRect();
       const topRect = document.getElementById('topCardSlot').getBoundingClientRect();
@@ -559,31 +559,42 @@
       el.className = 'flying-card';
       el.innerHTML = anim.type === 'play' && anim.card ? createCardSVG(anim.card) : createBackSVG();
 
-      let startX = deckRect.left, startY = deckRect.top, endX = topRect.left, endY = topRect.top, rot = '-12deg';
+      let startX = deckRect.left, startY = deckRect.top, endX = topRect.left, endY = topRect.top, rot = '-10deg';
       if (anim.type === 'play') {
-        startX = handRect.left + handRect.width / 2 - 34;
-        startY = handRect.top - 10;
-        endX = topRect.left;
-        endY = topRect.top;
-        rot = `${(Math.random() * 16 - 8).toFixed(1)}deg`;
+        if (anim.fromId === socket.id) {
+          startX = handRect.left + handRect.width / 2 - 34;
+          startY = handRect.top - 10;
+        } else {
+          startX = window.innerWidth / 2 - 34;
+          startY = 24;
+        }
+        endX = topRect.left + (topRect.width - 68) / 2;
+        endY = topRect.top + (topRect.height - 102) / 2;
+        rot = `${(Math.random() * 14 - 7).toFixed(1)}deg`;
       } else if (anim.type === 'draw') {
         startX = deckRect.left;
         startY = deckRect.top;
-        endX = handRect.left + handRect.width / 2 - 34;
-        endY = handRect.top;
+        endX = (anim.toId === socket.id) ? (handRect.left + handRect.width / 2 - 34) : (window.innerWidth / 2 - 34);
+        endY = (anim.toId === socket.id) ? handRect.top : 24;
         rot = '8deg';
       }
 
       el.style.left = startX + 'px';
       el.style.top = startY + 'px';
-      el.style.transform = 'scale(0.85) rotate(0deg)';
+      el.style.transform = 'translate(0px, 0px) scale(0.88) rotate(0deg)';
+      el.style.opacity = '1';
       layer.appendChild(el);
 
-      requestAnimationFrame(() => {
-        el.style.transform = `translate(${endX - startX}px, ${endY - startY}px) scale(1) rotate(${rot})`;
-        el.style.opacity = '0.9';
-      });
-      setTimeout(() => el.remove(), 1000);
+      // Force browser reflow so the 0.95s transition ALWAYS triggers
+      void el.offsetWidth;
+
+      el.style.transform = `translate(${endX - startX}px, ${endY - startY}px) scale(1) rotate(${rot})`;
+      el.style.opacity = '0.96';
+
+      setTimeout(() => {
+        if (onLand) onLand();
+        el.remove();
+      }, 940);
     }
 
     // SVG Cards
@@ -643,31 +654,55 @@
       }
     }
 
-    // Audio
+    // FIXED: Soft, Pleasant Audio & Slow Satisfying Ambient Chord Loop
     let audioCtx = null, sfxEnabled = true, musicEnabled = false, musicTimer = null;
-    function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); }
-    function playTone(f, d = 0.12, type = 'sine', v = 0.12) {
-      if (!sfxEnabled) return; initAudio();
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playTone(f, d = 0.14, type = 'sine', v = 0.09) {
+      if (!sfxEnabled) return;
+      initAudio();
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = type; o.frequency.value = f;
-      g.gain.setValueAtTime(v, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + d);
-      o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + d);
+      o.type = type;
+      o.frequency.setValueAtTime(f, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+      g.gain.linearRampToValueAtTime(v, audioCtx.currentTime + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + d);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + d + 0.02);
     }
+    // Soft, realistic card-tap / flick sound (zero harsh white noise)
     function playCardThrowSfx() {
-      if (!sfxEnabled) return; initAudio();
-      const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.09, audioCtx.sampleRate);
-      const data = buf.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-      const src = audioCtx.createBufferSource(); src.buffer = buf;
-      const f = audioCtx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800;
-      src.connect(f); f.connect(audioCtx.destination); src.start();
+      if (!sfxEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.075);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.09);
     }
+    // Soft gentle card draw sound
     function playCardCollectSfx() {
-      if (!sfxEnabled) return; initAudio();
-      const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.14, audioCtx.sampleRate);
-      const data = buf.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.sin((i / data.length) * Math.PI);
-      const src = audioCtx.createBufferSource(); src.buffer = buf;
-      const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(600, audioCtx.currentTime); f.frequency.linearRampToValueAtTime(2200, audioCtx.currentTime + 0.14);
-      src.connect(f); f.connect(audioCtx.destination); src.start();
+      if (!sfxEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.11);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.08, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.13);
     }
     function triggerSplash(txt) {
       const s = document.getElementById('splash'); document.getElementById('splashText').textContent = txt;
@@ -676,19 +711,49 @@
     function playSfx(name) {
       if (name === 'play') playCardThrowSfx();
       else if (name === 'draw') playCardCollectSfx();
-      else if (name === 'flip') { playTone(350,0.18,'triangle',0.15); triggerSplash('FLIP!'); }
-      else if (name === 'skip') { playCardThrowSfx(); triggerSplash('SKIP!'); }
-      else if (name === 'stack') { playCardThrowSfx(); playTone(220,0.16,'sawtooth',0.1); triggerSplash('BOOM!'); }
-      else if (name === 'uno') { playTone(880,0.2,'triangle',0.15); triggerSplash('UNO!'); }
-      else if (name === 'win') { [523,659,784,1046].forEach((f,i)=>setTimeout(()=>playTone(f,0.25,'triangle',0.14),i*100)); triggerSplash('WINNER!'); }
+      else if (name === 'flip') { playTone(350, 0.22, 'sine', 0.1); setTimeout(() => playTone(523, 0.26, 'sine', 0.1), 110); triggerSplash('FLIP!'); }
+      else if (name === 'skip') { playCardThrowSfx(); setTimeout(() => playTone(440, 0.16, 'sine', 0.08), 50); triggerSplash('SKIP!'); }
+      else if (name === 'stack') { playCardThrowSfx(); setTimeout(() => playTone(196, 0.22, 'triangle', 0.1), 40); triggerSplash('BOOM!'); }
+      else if (name === 'uno') { playTone(659, 0.15, 'triangle', 0.1); setTimeout(() => playTone(880, 0.25, 'triangle', 0.1), 110); triggerSplash('UNO!'); }
+      else if (name === 'win') { [523,659,784,1046].forEach((f,i)=>setTimeout(()=>playTone(f,0.32,'triangle',0.1),i*130)); triggerSplash('WINNER!'); }
+    }
+
+    // Slow, warm, satisfying chord progression (Cmaj7 -> Am7 -> Fmaj7 -> G6)
+    const ambientChords = [
+      [130.81, 196.00, 246.94, 329.63],
+      [110.00, 164.81, 196.00, 261.63],
+      [174.61, 220.00, 261.63, 329.63],
+      [196.00, 246.94, 293.66, 329.63]
+    ];
+    let chordIndex = 0;
+    function playAmbientChord() {
+      if (!musicEnabled) return;
+      initAudio();
+      const notes = ambientChords[chordIndex++ % ambientChords.length];
+      const now = audioCtx.currentTime;
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const vol = i === 0 ? 0.018 : 0.012;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 1.8);
+        gain.gain.linearRampToValueAtTime(0.0001, now + 5.6);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 5.8);
+      });
     }
     function toggleMusic() {
       musicEnabled = !musicEnabled;
       document.getElementById('musicBtn').classList.toggle('off', !musicEnabled);
       if (musicEnabled) {
         initAudio();
-        musicTimer = setInterval(() => { if (musicEnabled) playTone(261.6, 1.8, 'sine', 0.025); }, 4000);
-      } else clearInterval(musicTimer);
+        playAmbientChord();
+        musicTimer = setInterval(playAmbientChord, 5200);
+      } else {
+        clearInterval(musicTimer);
+      }
     }
     function toggleSfx() { sfxEnabled = !sfxEnabled; document.getElementById('sfxBtn').classList.toggle('off', !sfxEnabled); }
     function showToast(msg) { const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2200); }
@@ -710,7 +775,6 @@
     socket.on('gameState', (state) => {
       currentState = state;
       if (state.soundEvent) playSfx(state.soundEvent);
-      if (state.animEvent) runFlyAnimation(state.animEvent);
 
       document.getElementById('lobby').style.display = 'none';
       document.getElementById('exitBtn').style.display = 'inline-block';
@@ -739,7 +803,7 @@
           const div = document.createElement('div');
           div.className = 'wr-slot';
           if (p) {
-            div.innerHTML = `<div class="wr-avatar filled ${i === 0 ? 'host' : ''}">${AVATARS[i % AVATARS.length]}</div><div class="wr-name">${p.name}</div>`;
+            div.innerHTML = `<div class="wr-avatar filled ${i === 0 ? 'host' : ''}">😊</div><div class="wr-name">${p.name}</div>`;
           } else {
             div.innerHTML = `<div class="wr-avatar">👤</div><div class="wr-name">Opponent</div>`;
           }
@@ -770,11 +834,22 @@
       opps.forEach((p, i) => {
         const div = document.createElement('div');
         div.className = `opp-seat ${seatOrder[i % seatOrder.length]}`;
-        div.innerHTML = `<div class="avatar-box ${p.isTurn ? 'active-turn' : ''}">${AVATARS[i % AVATARS.length]}</div><div class="name-tag">${p.name}</div><div class="opp-cards-fan">${'<div class="opp-mini-back"></div>'.repeat(Math.min(p.cardCount, 5))}<span class="opp-count-badge">${p.cardCount}</span></div>`;
+        div.innerHTML = `<div class="avatar-box ${p.isTurn ? 'active-turn' : ''}">😊</div><div class="name-tag">${p.name}</div><div class="opp-cards-fan">${'<div class="opp-mini-back"></div>'.repeat(Math.min(p.cardCount, 5))}<span class="opp-count-badge">${p.cardCount}</span></div>`;
         layer.appendChild(div);
       });
 
-      document.getElementById('topCardSlot').innerHTML = state.topCard ? createCardSVG(state.topCard) : createBackSVG();
+      // Delay updating the discard pile until the flying card lands (~940ms)
+      const updateTopCard = () => {
+        document.getElementById('topCardSlot').innerHTML = state.topCard ? createCardSVG(state.topCard) : createBackSVG();
+      };
+      if (state.animEvent && state.animEvent.type === 'play') {
+        if (pendingTopCardTimer) clearTimeout(pendingTopCardTimer);
+        runFlyAnimation(state.animEvent, updateTopCard);
+      } else {
+        if (state.animEvent) runFlyAnimation(state.animEvent);
+        updateTopCard();
+      }
+
       document.getElementById('turnStatus').textContent = state.winner ? `🏆 ${state.winner} WINS!` : (state.isMyTurn ? '🔥 YOUR TURN!' : 'Waiting...');
       document.getElementById('passBtn').style.display = (state.isMyTurn && state.drawnPlayable) ? 'inline-block' : 'none';
       document.getElementById('restartBtn').style.display = (state.winner && isHost) ? 'inline-block' : 'none';
