@@ -46,19 +46,12 @@ function drawCard(room) {
   return room.deck.pop();
 }
 
-// STRICT RULE:
-// +2 par +2 ya +4 chal sakta hai
-// +4 par SIRF +4 hi chal sakta hai (+2 allowed nahi!)
 function isPlayable(card, topCard, activeColor, pendingDraw, pendingDrawType, rules = {}) {
   if (!card || !topCard) return false;
   if (pendingDraw > 0) {
     if (!rules.stack) return false;
-    if (pendingDrawType === 'draw4') {
-      return card.value === 'draw4';
-    }
-    if (pendingDrawType === 'draw2') {
-      return card.value === 'draw2' || card.value === 'draw4';
-    }
+    if (pendingDrawType === 'draw4') return card.value === 'draw4';
+    if (pendingDrawType === 'draw2') return card.value === 'draw2' || card.value === 'draw4';
     return false;
   }
   if (card.color === 'wild') return true;
@@ -94,7 +87,7 @@ function finishByLowestCards(roomId, reason) {
   room.pendingDraw = 0;
   room.pendingDrawType = null;
   room.lastLog = `⏰ ${reason} ${room.winner} wins!`;
-  broadcastState(roomId, ['win']);
+  broadcastState(roomId, []);
 }
 
 function startTurnTimer(roomId) {
@@ -160,7 +153,6 @@ function autoPlayCurrentTurn(roomId) {
   }
 }
 
-// Auto-check: agar +2/+4 lagne ke baad agle player ke paas counter card NA ho, toh khud draw ho jaye!
 function checkAutoPenaltyDraw(roomId) {
   const room = rooms[roomId];
   if (!room || !room.started || room.winner || room.pendingDraw <= 0) return;
@@ -180,6 +172,7 @@ function checkAutoPenaltyDraw(roomId) {
         const count = room.pendingDraw;
         for (let i = 0; i < count; i++) nextPlayer.hand.push(drawCard(room));
         nextPlayer.calledUno = false;
+        nextPlayer.canBeCaught = false;
         room.pendingDraw = 0;
         room.pendingDrawType = null;
         room.hasDrawnPlayable = false;
@@ -227,7 +220,8 @@ function broadcastState(roomId, soundEvents = [], animEvent = null) {
         name: pl.name,
         cardCount: pl.hand.length,
         isTurn: i === room.currentTurn,
-        calledUno: pl.calledUno
+        calledUno: pl.calledUno,
+        canBeCaught: pl.hand.length === 1 && !pl.calledUno && !!pl.canBeCaught
       })),
       hand: p.hand,
       isMyTurn: idx === room.currentTurn && room.started && !room.winner,
@@ -244,7 +238,8 @@ function broadcastState(roomId, soundEvents = [], animEvent = null) {
         name: pl.name,
         cardCount: pl.hand.length,
         isTurn: i === room.currentTurn,
-        calledUno: pl.calledUno
+        calledUno: pl.calledUno,
+        canBeCaught: false
       })),
       hand: [],
       isMyTurn: false,
@@ -272,6 +267,7 @@ function beginNewMatch(roomId) {
   room.players.forEach(p => {
     p.hand = [];
     p.calledUno = false;
+    p.canBeCaught = false;
     for (let i = 0; i < 7; i++) p.hand.push(drawCard(room));
   });
 
@@ -301,6 +297,9 @@ function executePlayCard(roomId, playerId, cardIndex, chosenColor, isAuto = fals
   const pIndex = room.players.findIndex(p => p.id === playerId);
   if (pIndex !== room.currentTurn) return;
 
+  // Next player took their turn -> close "Caught!" window for everyone else
+  room.players.forEach(pl => { pl.canBeCaught = false; });
+
   const player = room.players[pIndex];
   const card = player.hand[cardIndex];
   const topCard = room.discardPile[room.discardPile.length - 1];
@@ -325,10 +324,12 @@ function executePlayCard(roomId, playerId, cardIndex, chosenColor, isAuto = fals
     return;
   }
 
-  if (player.hand.length > 1) player.calledUno = false;
+  if (player.hand.length > 1) {
+    player.calledUno = false;
+    player.canBeCaught = false;
+  }
 
   let skip = 1;
-  // Always play card throw sound for EVERY player!
   const sounds = ['play'];
   const rules = room.settings.rules || {};
   let extraMsg = '';
@@ -349,9 +350,7 @@ function executePlayCard(roomId, playerId, cardIndex, chosenColor, isAuto = fals
     extraMsg += ' (Hands rotated!)';
   }
 
-  if (card.color === 'wild' && chosenColor) {
-    sounds.push(chosenColor);
-  }
+  if (card.color === 'wild' && chosenColor) sounds.push(chosenColor);
 
   if (card.value === 'skip') {
     skip = (rules.doubleSkip && room.players.length > 2) ? 3 : 2;
@@ -376,15 +375,17 @@ function executePlayCard(roomId, playerId, cardIndex, chosenColor, isAuto = fals
     room.lastLog = `${isAuto ? '⏱ Auto: ' : ''}${player.name} played ${room.activeColor.toUpperCase()} ${card.value.toUpperCase()}${extraMsg}`;
   }
 
-  if (player.hand.length === 1 && !player.calledUno) room.lastLog += ' — Forgot UNO!';
+  // Open Caught! window if player reached 1 card WITHOUT calling UNO
+  if (player.hand.length === 1 && !player.calledUno) {
+    player.canBeCaught = true;
+    room.lastLog += ` — ${player.name} forgot UNO!`;
+  }
 
   nextTurn(room, skip);
   startTurnTimer(roomId);
   broadcastState(roomId, sounds, { type: 'play', fromId: playerId, card });
 
-  if (room.pendingDraw > 0) {
-    checkAutoPenaltyDraw(roomId);
-  }
+  if (room.pendingDraw > 0) checkAutoPenaltyDraw(roomId);
 }
 
 function executeDrawCard(roomId, playerId, isAuto = false) {
@@ -393,6 +394,9 @@ function executeDrawCard(roomId, playerId, isAuto = false) {
 
   const pIndex = room.players.findIndex(p => p.id === playerId);
   if (pIndex !== room.currentTurn) return;
+
+  // Drawing closes the Caught! window for previous players
+  room.players.forEach(pl => { pl.canBeCaught = false; });
 
   const player = room.players[pIndex];
   const topCard = room.discardPile[room.discardPile.length - 1];
@@ -406,6 +410,7 @@ function executeDrawCard(roomId, playerId, isAuto = false) {
     const count = room.pendingDraw;
     for (let i = 0; i < count; i++) player.hand.push(drawCard(room));
     player.calledUno = false;
+    player.canBeCaught = false;
     room.pendingDraw = 0;
     room.pendingDrawType = null;
     room.hasDrawnPlayable = false;
@@ -419,6 +424,7 @@ function executeDrawCard(roomId, playerId, isAuto = false) {
   const newCard = drawCard(room);
   player.hand.push(newCard);
   player.calledUno = false;
+  player.canBeCaught = false;
   const canPlayDrawn = !isAuto && isPlayable(newCard, topCard, room.activeColor, 0, null, room.settings.rules);
 
   if (canPlayDrawn) {
@@ -483,7 +489,7 @@ io.on('connection', (socket) => {
         allowSpectate: settings?.allowSpectate !== false,
         rules: settings?.rules || { stack: true }
       },
-      players: [{ id: socket.id, name: name?.trim() || 'Host', hand: [], calledUno: false }],
+      players: [{ id: socket.id, name: name?.trim() || 'Host', hand: [], calledUno: false, canBeCaught: false }],
       spectators: [],
       deck: [],
       discardPile: [],
@@ -527,7 +533,7 @@ io.on('connection', (socket) => {
     }
 
     const safeName = name?.trim() || `Player ${room.players.length + 1}`;
-    room.players.push({ id: socket.id, name: safeName, hand: [], calledUno: false });
+    room.players.push({ id: socket.id, name: safeName, hand: [], calledUno: false, canBeCaught: false });
     room.lastLog = `${safeName} joined!`;
     socket.join(id);
     socket.data.roomId = id;
@@ -568,12 +574,33 @@ io.on('connection', (socket) => {
   socket.on('callUno', () => {
     const roomId = socket.data.roomId;
     const room = rooms[roomId];
-    if (!room || !room.started) return;
+    if (!room || !room.started || room.winner) return;
     const player = room.players.find(p => p.id === socket.id);
     if (player && player.hand.length <= 2) {
       player.calledUno = true;
+      player.canBeCaught = false; // Saved themselves!
       room.lastLog = `🔥 ${player.name} called UNO!`;
       broadcastState(roomId, ['uno']);
+    }
+  });
+
+  // CAUGHT! PENALTY (+2 cards)
+  socket.on('catchUno', ({ targetId }) => {
+    const roomId = socket.data.roomId;
+    const room = rooms[roomId];
+    if (!room || !room.started || room.winner) return;
+
+    const catcher = room.players.find(p => p.id === socket.id);
+    const target = room.players.find(p => p.id === targetId);
+    if (!catcher || !target || catcher.id === target.id) return;
+
+    if (target.hand.length === 1 && !target.calledUno && target.canBeCaught) {
+      target.hand.push(drawCard(room));
+      target.hand.push(drawCard(room));
+      target.canBeCaught = false;
+      target.calledUno = false;
+      room.lastLog = `🚨 ${catcher.name} CAUGHT ${target.name}! +2 Penalty Cards!`;
+      broadcastState(roomId, ['draw'], { type: 'draw', toId: target.id, count: 2 });
     }
   });
 
