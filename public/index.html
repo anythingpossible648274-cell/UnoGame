@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>UNO LIVE PRO</title>
+  <style>
+    :root {
+      --bg: #070d1a;
+      --surface: rgba(15, 25, 48, 0.9);
+      --border: rgba(56, 189, 248, 0.18);
+      --accent: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --red: #e11d48;
+      --blue: #2563eb;
+      --green: #16a34a;
+      --yellow: #eab308;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 0;
+      background: radial-gradient(circle at 50% 0%, #172554 0%, #070d1a 65%);
+      color: var(--text);
+      height: 100dvh;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-80px);
+      background: #1e293b; border: 1px solid #38bdf8; color: white;
+      padding: 10px 18px; border-radius: 30px; font-size: 0.85rem; font-weight: 600;
+      z-index: 100; transition: transform 0.25s ease; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Lobby */
+    #lobby {
+      flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; position: relative;
+    }
+    .lobby-audio { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; }
+    .brand {
+      font-size: 3.4rem; font-weight: 900; letter-spacing: 3px;
+      background: linear-gradient(120deg, #fb7185, #fde047, #4ade80, #38bdf8);
+      -webkit-background-clip: text; color: transparent;
+      text-shadow: 0 10px 30px rgba(56,189,248,0.2); margin-bottom: 2px;
+    }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; letter-spacing: 0.5px; }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 24px; border-radius: 22px; width: 100%; max-width: 350px;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.5); backdrop-filter: blur(12px);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    label { font-size: 0.78rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: -6px; }
+    input {
+      padding: 13px 15px; border-radius: 12px; border: 1px solid #334155;
+      background: #091020; color: white; font-size: 1rem; outline: none;
+    }
+    input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56,189,248,0.18); }
+    .divider { text-align: center; color: #475569; font-size: 0.75rem; font-weight: 700; margin: 4px 0; }
+
+    button {
+      border: none; border-radius: 12px; font-weight: 700; font-size: 0.95rem;
+      padding: 12px 16px; cursor: pointer; transition: transform 0.1s ease, filter 0.15s;
+    }
+    button:active { transform: scale(0.95); }
+    .btn-primary { background: linear-gradient(135deg, #2563eb, #0284c7); color: white; }
+    .btn-green { background: linear-gradient(135deg, #16a34a, #0d9488); color: white; }
+    .btn-red { background: linear-gradient(135deg, #e11d48, #be123c); color: white; }
+    .btn-warn { background: linear-gradient(135deg, #f59e0b, #ea580c); color: white; }
+    .icon-btn {
+      background: rgba(30,41,59,0.85); color: #e2e8f0; border: 1px solid #334155;
+      padding: 7px 10px; border-radius: 10px; font-size: 0.78rem; display: flex; align-items: center; gap: 4px;
+    }
+    .icon-btn.off { opacity: 0.5; }
+
+    /* Game Screen */
+    #game { display: none; flex-direction: column; height: 100dvh; justify-content: space-between; }
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; background: rgba(7, 13, 26, 0.85); border-bottom: 1px solid var(--border);
+    }
+    .room-chip {
+      background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.35);
+      color: #7dd3fc; padding: 5px 10px; border-radius: 10px; font-size: 0.82rem; font-weight: 700;
+    }
+    .header-actions { display: flex; gap: 6px; align-items: center; }
+
+    .players-strip {
+      display: flex; gap: 8px; overflow-x: auto; padding: 10px 12px 4px; scrollbar-width: none;
+    }
+    .p-card {
+      background: rgba(15, 25, 48, 0.85); border: 1.5px solid #1e293b;
+      border-radius: 14px; padding: 7px 12px; min-width: 92px;
+      display: flex; flex-direction: column; gap: 2px; transition: all 0.2s;
+    }
+    .p-card.active { border-color: #38bdf8; box-shadow: 0 0 15px rgba(56,189,248,0.45); transform: translateY(-2px); }
+    .p-name { font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+    .p-meta { font-size: 0.72rem; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+    .uno-pill { background: #e11d48; color: white; font-size: 0.62rem; padding: 1px 5px; border-radius: 6px; font-weight: 900; }
+    .catch-btn {
+      margin-top: 3px; background: #f59e0b; color: #0f172a; font-size: 0.68rem; font-weight: 900;
+      padding: 3px 6px; border-radius: 6px;
+    }
+
+    /* Center Table */
+    .table-area {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 12px;
+    }
+    .status-pill {
+      background: rgba(15, 25, 48, 0.8); border: 1px solid #1e293b;
+      padding: 6px 14px; border-radius: 20px; font-size: 0.82rem; color: #bae6fd; text-align: center; max-width: 92%;
+    }
+    .stack-badge {
+      background: linear-gradient(90deg, #e11d48, #f97316); color: white;
+      padding: 5px 14px; border-radius: 20px; font-weight: 900; font-size: 0.85rem;
+      box-shadow: 0 0 18px rgba(225,29,72,0.5); animation: pulse 1s infinite alternate;
+    }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+    .piles { display: flex; align-items: center; gap: 26px; }
+    .active-indicator { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); }
+    .color-orb { width: 15px; height: 15px; border-radius: 50%; border: 2px solid white; }
+    .action-bar { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; min-height: 40px; }
+
+    /* Glossy UNO Cards */
+    .uno-card {
+      width: 72px; height: 108px; border-radius: 13px; border: 3px solid #f8fafc;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; flex-shrink: 0; overflow: hidden;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.55);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .uno-card::before {
+      content: ''; position: absolute; width: 88%; height: 68%;
+      border-radius: 50%; background: rgba(255,255,255,0.16);
+      transform: rotate(-28deg); pointer-events: none;
+    }
+    .uno-card span {
+      font-weight: 900; font-size: 1.85rem; color: white;
+      text-shadow: 0 3px 6px rgba(0,0,0,0.45); z-index: 2;
+    }
+    .uno-card .corner {
+      position: absolute; top: 5px; left: 7px; font-size: 0.72rem; font-weight: 800; color: white; z-index: 2;
+    }
+    .uno-card.red { background: linear-gradient(145deg, #fb7185, #be123c); }
+    .uno-card.blue { background: linear-gradient(145deg, #60a5fa, #1d4ed8); }
+    .uno-card.green { background: linear-gradient(145deg, #4ade80, #15803d); }
+    .uno-card.yellow { background: linear-gradient(145deg, #fde047, #ca8a04); }
+    .uno-card.wild { background: conic-gradient(#e11d48 0 90deg, #2563eb 90deg 180deg, #16a34a 180deg 270deg, #eab308 270deg 360deg); }
+    .uno-card.back {
+      background: linear-gradient(145deg, #1e293b, #090e1a); border-color: #38bdf8;
+    }
+    .uno-card.back span { font-size: 0.9rem; letter-spacing: 1px; color: #38bdf8; }
+
+    /* Hand */
+    .hand-dock {
+      background: rgba(9, 15, 30, 0.92); border-top: 2px solid #1e293b;
+      padding: 12px 10px 18px; display: flex; flex-direction: column; gap: 6px;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .hand-dock.my-turn {
+      border-top-color: #38bdf8;
+      box-shadow: 0 -10px 28px rgba(56,189,248,0.22);
+    }
+    .hand-label { font-size: 0.75rem; color: var(--muted); display: flex; justify-content: space-between; padding: 0 4px; }
+    .hand-row { display: flex; gap: 8px; overflow-x: auto; padding: 8px 4px 4px; scrollbar-width: none; }
+    .hand-row .uno-card:active { transform: translateY(-14px) scale(1.05); }
+
+    /* Color Modal */
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.78); backdrop-filter: blur(6px);
+      display: none; justify-content: center; align-items: center; z-index: 60;
+    }
+    .color-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 220px; }
+    .color-choice { height: 70px; border-radius: 16px; border: 3px solid white; }
+  </style>
+</head>
+<body>
+
+  <div id="toast"></div>
+
+  <!-- HOME / LOBBY -->
+  <div id="lobby">
+    <div class="lobby-audio">
+      <button class="icon-btn off" id="musicBtnLobby" onclick="toggleMusic()">🎵 Music OFF</button>
+      <button class="icon-btn" id="sfxBtnLobby" onclick="toggleSfx()">🔊 SFX ON</button>
+    </div>
+
+    <div class="brand">UNO PRO</div>
+    <div class="subtitle">Live Multiplayer • Stacking • Chill Audio</div>
+
+    <div class="panel">
+      <label>Player Name</label>
+      <input type="text" id="playerName" placeholder="Enter your name" maxlength="12" />
+      <button class="btn-primary" onclick="createRoom()">✨ Create New Room</button>
+
+      <div class="divider">OR JOIN WITH CODE</div>
+
+      <input type="text" id="roomCodeInput" placeholder="4-Letter Room Code" maxlength="4" style="text-transform:uppercase; text-align:center; letter-spacing:3px; font-weight:700;" />
+      <button class="btn-green" onclick="joinRoom()">🚀 Join Room</button>
+    </div>
+  </div>
+
+  <!-- GAME TABLE -->
+  <div id="game">
+    <div class="header">
+      <div class="room-chip">CODE: <span id="displayCode">----</span></div>
+      <div class="header-actions">
+        <button class="icon-btn off" id="musicBtn" onclick="toggleMusic()">🎵</button>
+        <button class="icon-btn" id="sfxBtn" onclick="toggleSfx()">🔊</button>
+        <button class="icon-btn" style="border-color:#e11d48; color:#fda4af;" onclick="exitGame()">Exit</button>
+      </div>
+    </div>
+
+    <div class="players-strip" id="playersBar"></div>
+
+    <div class="table-area">
+      <div class="status-pill" id="logText">Waiting for players...</div>
+      <div id="stackBadge" class="stack-badge" style="display:none;"></div>
+
+      <div class="piles">
+        <div class="uno-card back" onclick="drawAction()"><span id="drawLabel">DRAW</span></div>
+        <div id="topCardSlot"></div>
+      </div>
+
+      <div class="active-indicator">
+        <span>Active Color:</span>
+        <span class="color-orb" id="colorDot"></span>
+        <span id="dirIcon">↻</span>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn-green" id="startBtn" style="display:none;" onclick="startGame()">Start Match</button>
+        <button class="btn-warn" id="takeStackBtn" style="display:none;" onclick="drawAction()"></button>
+        <button class="btn-red" id="unoBtn" style="display:none;" onclick="callUno()">UNO!</button>
+        <button class="btn-primary" id="restartBtn" style="display:none;" onclick="restartGame()">Play Again</button>
+      </div>
+    </div>
+
+    <div class="hand-dock" id="handDock">
+      <div class="hand-label">
+        <span id="turnLabel">Waiting...</span>
+        <span id="handCount">0 cards</span>
+      </div>
+      <div class="hand-row" id="handContainer"></div>
+    </div>
+  </div>
+
+  <!-- WILD COLOR PICKER -->
+  <div class="modal" id="colorModal">
+    <div class="panel" style="align-items:center; width:260px;">
+      <h3 style="margin:0 0 8px;">Choose Color</h3>
+      <div class="color-grid">
+        <button class="color-choice" style="background:var(--red);" onclick="submitWild('red')"></button>
+        <button class="color-choice" style="background:var(--blue);" onclick="submitWild('blue')"></button>
+        <button class="color-choice" style="background:var(--green);" onclick="submitWild('green')"></button>
+        <button class="color-choice" style="background:var(--yellow);" onclick="submitWild('yellow')"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let currentState = null;
+    let pendingWildIndex = null;
+
+    // --- WEB AUDIO API: CALM AMBIENT MUSIC & SFX ---
+    let audioCtx = null;
+    let sfxEnabled = true;
+    let musicEnabled = false;
+    let musicTimer = null;
+
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, duration = 0.14, type = 'sine', vol = 0.12) {
+      if (!sfxEnabled) return;
+      initAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playSfx(name) {
+      if (!sfxEnabled || !name) return;
+      if (name === 'play') playTone(520, 0.08, 'triangle', 0.12);
+      else if (name === 'draw') { playTone(320, 0.1, 'sine', 0.09); setTimeout(() => playTone(260, 0.1, 'sine', 0.07), 60); }
+      else if (name === 'skip') { playTone(440, 0.12, 'triangle', 0.1); setTimeout(() => playTone(600, 0.12, 'triangle', 0.08), 80); }
+      else if (name === 'stack') { playTone(240, 0.12, 'sawtooth', 0.08); setTimeout(() => playTone(360, 0.16, 'triangle', 0.1), 80); }
+      else if (name === 'uno') { playTone(660, 0.12, 'triangle', 0.14); setTimeout(() => playTone(880, 0.2, 'triangle', 0.14), 90); }
+      else if (name === 'win') { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.25, 'triangle', 0.12), i * 110)); }
+      else if (name === 'join') playTone(494, 0.1, 'sine', 0.08);
+    }
+
+    // Gentle, calm warm pad chord loop (Cmaj7 -> Am7 -> Fmaj7 -> G6)
+    const chords = [
+      [261.63, 329.63, 392.00, 493.88],
+      [220.00, 261.63, 329.63, 392.00],
+      [174.61, 220.00, 261.63, 329.63],
+      [196.00, 246.94, 293.66, 329.63]
+    ];
+    let chordIdx = 0;
+
+    function playAmbientChord() {
+      if (!musicEnabled) return;
+      initAudio();
+      const notes = chords[chordIdx % chords.length];
+      chordIdx++;
+      notes.forEach(freq => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const now = audioCtx.currentTime;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.022, now + 1.2);
+        gain.gain.linearRampToValueAtTime(0.0001, now + 4.4);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 4.5);
+      });
+    }
+
+    function updateAudioButtons() {
+      const mLobby = document.getElementById('musicBtnLobby');
+      const mGame = document.getElementById('musicBtn');
+      const sLobby = document.getElementById('sfxBtnLobby');
+      const sGame = document.getElementById('sfxBtn');
+
+      mLobby.textContent = musicEnabled ? '🎵 Music ON' : '🎵 Music OFF';
+      mLobby.classList.toggle('off', !musicEnabled);
+      mGame.classList.toggle('off', !musicEnabled);
+
+      sLobby.textContent = sfxEnabled ? '🔊 SFX ON' : '🔇 SFX OFF';
+      sLobby.classList.toggle('off', !sfxEnabled);
+      sGame.textContent = sfxEnabled ? '🔊' : '🔇';
+      sGame.classList.toggle('off', !sfxEnabled);
+    }
+
+    function toggleMusic() {
+      musicEnabled = !musicEnabled;
+      if (musicEnabled) {
+        initAudio();
+        playAmbientChord();
+        musicTimer = setInterval(playAmbientChord, 4200);
+      } else {
+        clearInterval(musicTimer);
+      }
+      updateAudioButtons();
+    }
+
+    function toggleSfx() {
+      sfxEnabled = !sfxEnabled;
+      updateAudioButtons();
+    }
+
+    // --- UI HELPERS ---
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function formatValue(val) {
+      const map = { skip: '⊘', reverse: '⇄', draw2: '+2', draw4: '+4', wild: '★' };
+      return map[val] || val;
+    }
+
+    function makeCardEl(card, onClick = null) {
+      const div = document.createElement('div');
+      div.className = `uno-card ${card.color}`;
+      const sym = formatValue(card.value);
+      div.innerHTML = `<div class="corner">${sym}</div><span>${sym}</span>`;
+      if (onClick) div.onclick = onClick;
+      return div;
+    }
+
+    // --- SOCKET ACTIONS ---
+    function createRoom() {
+      initAudio();
+      const name = document.getElementById('playerName').value.trim() || 'Player 1';
+      socket.emit('createRoom', name);
+    }
+
+    function joinRoom() {
+      initAudio();
+      const name = document.getElementById('playerName').value.trim() || 'Player';
+      const roomId = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+      if (!roomId) return showToast('Enter a 4-letter room code!');
+      socket.emit('joinRoom', { roomId, name });
+    }
+
+    function startGame() { socket.emit('startGame'); }
+    function restartGame() { socket.emit('restartGame'); }
+    function callUno() { socket.emit('callUno'); }
+    function catchUno(targetId) { socket.emit('catchUno', targetId); }
+    function drawAction() {
+      if (currentState && currentState.isMyTurn) socket.emit('drawCard');
+    }
+
+    function exitGame() {
+      if (confirm('Exit this match and return home?')) {
+        socket.emit('leaveRoom');
+        currentState = null;
+        document.getElementById('game').style.display = 'none';
+        document.getElementById('lobby').style.display = 'flex';
+      }
+    }
+
+    function tryPlay(idx, card) {
+      if (!currentState || !currentState.isMyTurn) return;
+      if (card.color === 'wild') {
+        pendingWildIndex = idx;
+        document.getElementById('colorModal').style.display = 'flex';
+      } else {
+        socket.emit('playCard', { cardIndex: idx });
+      }
+    }
+
+    function submitWild(color) {
+      document.getElementById('colorModal').style.display = 'none';
+      if (pendingWildIndex !== null) {
+        socket.emit('playCard', { cardIndex: pendingWildIndex, chosenColor: color });
+        pendingWildIndex = null;
+      }
+    }
+
+    socket.on('errorMsg', showToast);
+
+    socket.on('gameState', (state) => {
+      currentState = state;
+      if (state.soundEvent) playSfx(state.soundEvent);
+
+      document.getElementById('lobby').style.display = 'none';
+      document.getElementById('game').style.display = 'flex';
+      document.getElementById('displayCode').textContent = state.roomId;
+      document.getElementById('logText').textContent = state.lastLog;
+      document.getElementById('dirIcon').textContent = state.direction === 1 ? '↻' : '↺';
+
+      const isHost = socket.id === state.hostId;
+      document.getElementById('startBtn').style.display = (!state.started && isHost && state.players.length >= 2) ? 'inline-block' : 'none';
+      document.getElementById('unoBtn').style.display = (state.started && !state.winner && state.hand.length <= 2) ? 'inline-block' : 'none';
+      document.getElementById('restartBtn').style.display = (state.winner && isHost) ? 'inline-block' : 'none';
+
+      // Stack badge & Take button
+      const stackBadge = document.getElementById('stackBadge');
+      const takeBtn = document.getElementById('takeStackBtn');
+      const drawLabel = document.getElementById('drawLabel');
+      if (state.pendingDraw > 0) {
+        stackBadge.style.display = 'inline-block';
+        stackBadge.textContent = `STACK PENALTY: +${state.pendingDraw}`;
+        drawLabel.textContent = `TAKE +${state.pendingDraw}`;
+        if (state.isMyTurn) {
+          takeBtn.style.display = 'inline-block';
+          takeBtn.textContent = `Take +${state.pendingDraw}`;
+        } else {
+          takeBtn.style.display = 'none';
+        }
+      } else {
+        stackBadge.style.display = 'none';
+        takeBtn.style.display = 'none';
+        drawLabel.textContent = 'DRAW';
+      }
+
+      // Players strip
+      const pBar = document.getElementById('playersBar');
+      pBar.innerHTML = '';
+      state.players.forEach(p => {
+        const card = document.createElement('div');
+        card.className = 'p-card' + (p.isTurn && state.started ? ' active' : '');
+        card.innerHTML = `
+          <div class="p-name">${p.name}</div>
+          <div class="p-meta">🃏 ${p.cardCount} ${p.calledUno ? '<span class="uno-pill">UNO</span>' : ''}</div>
+        `;
+        if (p.canBeCaught) {
+          const cb = document.createElement('button');
+          cb.className = 'catch-btn';
+          cb.textContent = 'CATCH!';
+          cb.onclick = () => catchUno(p.id);
+          card.appendChild(cb);
+        }
+        pBar.appendChild(card);
+      });
+
+      // Top card
+      const topSlot = document.getElementById('topCardSlot');
+      topSlot.innerHTML = '';
+      if (state.topCard) topSlot.appendChild(makeCardEl(state.topCard));
+      else topSlot.innerHTML = `<div class="uno-card back"><span>UNO</span></div>`;
+
+      // Active color orb
+      const colorMap = { red: '#e11d48', blue: '#2563eb', green: '#16a34a', yellow: '#eab308' };
+      document.getElementById('colorDot').style.background = colorMap[state.activeColor] || '#475569';
+
+      // Hand dock
+      const dock = document.getElementById('handDock');
+      dock.classList.toggle('my-turn', state.isMyTurn);
+      document.getElementById('turnLabel').textContent = state.winner
+        ? `🏆 ${state.winner} Won!`
+        : (state.started ? (state.isMyTurn ? '🔥 YOUR TURN' : 'Waiting for turn...') : 'Waiting for host to start');
+      document.getElementById('handCount').textContent = `${state.hand.length} cards`;
+
+      const handEl = document.getElementById('handContainer');
+      handEl.innerHTML = '';
+      state.hand.forEach((card, idx) => {
+        handEl.appendChild(makeCardEl(card, () => tryPlay(idx, card)));
+      });
+    });
+  </script>
+</body>
+</html>
