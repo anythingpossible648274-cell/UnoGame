@@ -342,8 +342,8 @@
     let currentState = null;
     let pendingWildIndex = null;
 
-    // --- CUSTOM MP3 SOUND ENGINE ---
-    const bgmAudio = new Audio('/sounds/bgm.mp3');
+    // --- CUSTOM MP3 SOUND ENGINE (Matches exact GitHub filenames) ---
+    const bgmAudio = new Audio('/sounds/fopihe-calm-gaming-flow-325508.mp3');
     bgmAudio.loop = true;
     bgmAudio.volume = 0.28;
     let musicEnabled = false;
@@ -351,14 +351,14 @@
 
     const soundMap = {
       uno: '/sounds/uno.mp3',
-      skip: '/sounds/skip.mp3',
-      reverse: '/sounds/reverse.mp3',
-      draw2: '/sounds/draw2.mp3',
-      draw4: '/sounds/draw4.mp3',
-      red: '/sounds/red.mp3',
-      blue: '/sounds/blue.mp3',
-      green: '/sounds/green.mp3',
-      yellow: '/sounds/yellow.mp3'
+      skip: '/sounds/uno_skip.mp3',
+      reverse: '/sounds/uno_reverse.mp3',
+      draw2: '/sounds/uno_draw_2.mp3',
+      draw4: '/sounds/uno_draw_4.mp3',
+      red: '/sounds/uno_red.mp3',
+      blue: '/sounds/uno_blue.mp3',
+      green: '/sounds/uno_green.mp3',
+      yellow: '/sounds/uno_yellow.mp3'
     };
 
     function playMp3(key) {
@@ -374,8 +374,15 @@
     function toggleMusic() {
       musicEnabled = !musicEnabled;
       document.getElementById('musicBtn').classList.toggle('off', !musicEnabled);
-      if (musicEnabled) bgmAudio.play().catch(() => showToast('Tap screen once to allow audio'));
-      else bgmAudio.pause();
+      if (musicEnabled) {
+        bgmAudio.play().catch((err) => {
+          musicEnabled = false;
+          document.getElementById('musicBtn').classList.add('off');
+          showToast('Audio error: ' + (err.name || 'file missing'));
+        });
+      } else {
+        bgmAudio.pause();
+      }
     }
     function toggleSfx() { sfxEnabled = !sfxEnabled; document.getElementById('sfxBtn').classList.toggle('off', !sfxEnabled); }
 
