@@ -55,6 +55,36 @@
     .creator-badge svg { width: 16px; height: 16px; flex-shrink: 0; }
     .creator-badge span.label { color: #fde047; font-size: 0.62rem; text-transform: uppercase; margin-right: 2px; }
 
+    /* AUTH SCREEN */
+    #authScreen {
+      position: fixed; inset: 0; z-index: 300;
+      display: none; align-items: center; justify-content: center; gap: 36px; padding: 16px;
+      background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(6px);
+    }
+    .auth-panel {
+      background: rgba(255,255,255,0.96); color: #0f172a;
+      padding: 20px 24px; border-radius: 22px; width: 340px;
+      border: 4px solid #fff; display: flex; flex-direction: column; gap: 10px;
+      box-shadow: 0 20px 44px rgba(0,0,0,0.38);
+    }
+    .auth-tabs { display: flex; gap: 6px; margin-bottom: 4px; }
+    .auth-tab {
+      flex: 1; padding: 7px; border-radius: 10px; font-size: 0.76rem; font-weight: 900;
+      background: #e2e8f0; color: #334155; cursor: pointer; text-align: center;
+    }
+    .auth-tab.active { background: #0284c7; color: #fff; }
+
+    /* PROFILE CARD IN LOBBY */
+    .profile-chip {
+      background: linear-gradient(135deg, #0f172a, #1e3a8a); color: #fff;
+      padding: 8px 12px; border-radius: 14px; display: flex; flex-direction: column; gap: 4px;
+      border: 2px solid #fde047;
+    }
+    .profile-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; font-weight: 900; }
+    .lv-badge { background: #fde047; color: #0f172a; padding: 1px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 900; }
+    .xp-bar { width: 100%; height: 7px; background: rgba(255,255,255,0.2); border-radius: 6px; overflow: hidden; }
+    .xp-fill { height: 100%; background: linear-gradient(90deg, #4ade80, #fde047); width: 0%; transition: width 0.3s; }
+
     #catchBtn {
       position: fixed; right: 18px; bottom: 96px; z-index: 45;
       display: none; background: linear-gradient(180deg, #f59e0b, #dc2626);
@@ -82,19 +112,18 @@
     @keyframes vsSlide { from { opacity: 0; transform: scale(1.15); } to { opacity: 1; transform: scale(1); } }
     @keyframes vsPop { to { transform: translate(-50%, -50%) scale(1.1) rotate(-6deg); } }
 
-    #leaderboardModal {
-      position: fixed; inset: 0; z-index: 350; display: none;
-      background: rgba(7, 13, 26, 0.82); backdrop-filter: blur(6px);
-      align-items: center; justify-content: center; padding: 16px;
-    }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; z-index: 360; padding: 14px; }
     .lb-box {
       background: linear-gradient(160deg, #1d4ed8, #0f172a); border: 4px solid #fde047;
-      border-radius: 24px; width: 100%; max-width: 420px; padding: 20px;
-      text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+      border-radius: 24px; width: 100%; max-width: 540px; max-height: 88dvh; overflow-y: auto;
+      padding: 18px 20px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.65); position: relative;
     }
-    .lb-list { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 18px; }
-    .lb-row { display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.12); padding: 10px 14px; border-radius: 14px; font-weight: 800; }
+    .lb-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+    .lb-row { display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.12); padding: 9px 12px; border-radius: 12px; font-weight: 800; font-size: 0.82rem; gap: 8px; }
     .lb-row.rank-1 { background: linear-gradient(90deg, #f59e0b, #eab308); color: #0f172a; }
+    .lb-row.banned { background: rgba(220,38,38,0.35); border: 1.5px solid #ef4444; }
+    .admin-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+    .sm-btn { padding: 4px 8px; font-size: 0.68rem; border-radius: 8px; font-weight: 900; color: #fff; cursor: pointer; border: none; }
 
     #flyLayer { position: fixed; inset: 0; pointer-events: none; z-index: 150; overflow: hidden; }
     .flying-card {
@@ -123,18 +152,19 @@
     .pill-btn { background: rgba(15,23,42,0.72); color: white; border: 2px solid rgba(255,255,255,0.65); padding: 5px 10px; border-radius: 10px; font-size: 0.74rem; font-weight: 800; cursor: pointer; }
     .pill-btn.off { opacity: 0.5; }
 
-    #lobby { position: relative; z-index: 10; flex: 1; display: flex; align-items: center; justify-content: center; gap: 36px; padding: 16px; }
+    #lobby { position: relative; z-index: 10; flex: 1; display: none; align-items: center; justify-content: center; gap: 36px; padding: 16px; }
     .brand { font-size: 4.4rem; font-weight: 900; font-style: italic; color: #fde047; -webkit-text-stroke: 3.5px #111827; text-shadow: 0 8px 0 #dc2626; transform: rotate(-6deg); }
-    .home-panel { background: rgba(255,255,255,0.94); color: #0f172a; padding: 18px 22px; border-radius: 22px; width: 320px; border: 4px solid #fff; display: flex; flex-direction: column; gap: 9px; box-shadow: 0 18px 40px rgba(0,0,0,0.28); }
+    .home-panel { background: rgba(255,255,255,0.95); color: #0f172a; padding: 14px 18px; border-radius: 22px; width: 340px; border: 4px solid #fff; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 18px 40px rgba(0,0,0,0.28); }
     label { font-size: 0.68rem; font-weight: 900; color: #475569; text-transform: uppercase; margin-bottom: -4px; }
-    input, select { padding: 9px 12px; border-radius: 10px; border: 2px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 0.92rem; font-weight: 700; outline: none; }
+    input, select { padding: 8px 11px; border-radius: 10px; border: 2px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 0.9rem; font-weight: 700; outline: none; }
     button { border: none; border-radius: 12px; font-weight: 900; cursor: pointer; transition: transform 0.1s; }
     button:active { transform: scale(0.94); }
-    .btn-blue { background: linear-gradient(180deg, #38bdf8, #0284c7); color: white; padding: 11px; font-size: 0.95rem; box-shadow: 0 4px 0 #0369a1; }
-    .btn-green { background: linear-gradient(180deg, #4ade80, #16a34a); color: white; padding: 11px; font-size: 0.95rem; box-shadow: 0 4px 0 #15803d; }
-    .btn-yellow { background: linear-gradient(180deg, #fde047, #f59e0b); color: #0f172a; padding: 12px 34px; font-size: 1.05rem; box-shadow: 0 5px 0 #b45309; border: 2px solid #fff; }
+    .btn-blue { background: linear-gradient(180deg, #38bdf8, #0284c7); color: white; padding: 10px; font-size: 0.92rem; box-shadow: 0 4px 0 #0369a1; }
+    .btn-green { background: linear-gradient(180deg, #4ade80, #16a34a); color: white; padding: 10px; font-size: 0.92rem; box-shadow: 0 4px 0 #15803d; }
+    .btn-purple { background: linear-gradient(180deg, #a855f7, #7e22ce); color: white; padding: 9px; font-size: 0.85rem; box-shadow: 0 4px 0 #581c87; }
+    .btn-yellow { background: linear-gradient(180deg, #fde047, #f59e0b); color: #0f172a; padding: 11px 30px; font-size: 1rem; box-shadow: 0 5px 0 #b45309; border: 2px solid #fff; }
+    .btn-red { background: linear-gradient(180deg, #f87171, #dc2626); color: white; padding: 7px 12px; font-size: 0.78rem; }
 
-    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; z-index: 180; padding: 14px; }
     .create-box { background: #1d6fcc; border: 4px solid #60a5fa; border-radius: 22px; width: 100%; max-width: 620px; max-height: 92dvh; overflow-y: auto; padding: 14px 20px 18px; position: relative; }
     .ribbon-title { background: linear-gradient(180deg, #84cc16, #4d7c0f); color: #fff; font-weight: 900; padding: 5px 28px; border-radius: 10px; border: 2px solid #fff; width: fit-content; margin: -6px auto 12px; }
     .close-x { position: absolute; top: 8px; right: 10px; background: #0284c7; color: #fff; border: 2px solid #fff; width: 32px; height: 32px; border-radius: 50%; }
@@ -237,9 +267,54 @@
     <span class="label">Creator info:</span> @NaahNotMeDude
   </a>
 
+  <!-- AUTH SCREEN (GUEST / CREATE ID / SIGN IN) -->
+  <div id="authScreen">
+    <div style="text-align:center;"><div class="brand">UNO</div><div style="font-weight:900;">WORLD PRO</div></div>
+    <div class="auth-panel">
+      <div class="auth-tabs">
+        <div class="auth-tab active" id="tabSignIn" onclick="switchAuthTab('signin')">Sign In</div>
+        <div class="auth-tab" id="tabCreate" onclick="switchAuthTab('create')">Create ID</div>
+      </div>
+      <label>Username</label>
+      <input type="text" id="authUser" placeholder="e.g. Anupreet07" maxlength="16" autocomplete="off" />
+      <label>Password</label>
+      <input type="password" id="authPass" placeholder="Enter password" maxlength="24" />
+      <button class="btn-blue" id="authSubmitBtn" onclick="submitAuth()">Sign In</button>
+      <div style="text-align:center; font-size:0.7rem; font-weight:800; color:#64748b;">— OR —</div>
+      <button class="btn-green" onclick="loginAsGuest()">Play as Guest (Random ID)</button>
+      <button class="btn-purple" onclick="openAdminModal()">👑 Admin Panel</button>
+    </div>
+  </div>
+
+  <!-- GLOBAL LEADERBOARD MODAL -->
+  <div class="modal-bg" id="globalLbModal">
+    <div class="lb-box">
+      <button class="close-x" onclick="closeModal('globalLbModal')">✕</button>
+      <h2 style="margin:0; color:#fde047; font-size:1.5rem;">🏆 GLOBAL LEADERBOARD</h2>
+      <div class="lb-list" id="globalLbList">Loading...</div>
+    </div>
+  </div>
+
+  <!-- ADMIN PANEL MODAL -->
+  <div class="modal-bg" id="adminModal">
+    <div class="lb-box">
+      <button class="close-x" onclick="closeModal('adminModal')">✕</button>
+      <h2 style="margin:0; color:#fde047; font-size:1.4rem;">👑 ADMIN PANEL</h2>
+      <div id="adminLoginView" style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+        <input type="text" id="adminIdInput" placeholder="Admin ID" />
+        <input type="password" id="adminPassInput" placeholder="Admin Password" />
+        <button class="btn-yellow" onclick="loginAdmin()">Login as Admin</button>
+      </div>
+      <div id="adminUsersView" style="display:none; margin-top:10px;">
+        <div style="font-size:0.76rem; color:#bae6fd; margin-bottom:6px;">Registered Players (Level / Ban / Change Password)</div>
+        <div class="lb-list" id="adminUsersList">Loading...</div>
+      </div>
+    </div>
+  </div>
+
   <div id="vsOverlay"><div class="vs-grid" id="vsGrid"></div><div class="vs-emblem">VS</div></div>
 
-  <div id="leaderboardModal">
+  <div class="modal-bg" id="leaderboardModal">
     <div class="lb-box">
       <h2 style="margin:0; color:#fde047; font-size:1.8rem;" id="lbTitle">🏆 MATCH RESULTS</h2>
       <div class="lb-list" id="lbList"></div>
@@ -260,21 +335,38 @@
     <button class="pill-btn" id="exitBtn" style="background:#dc2626; display:none;" onclick="exitGame()">Exit</button>
   </div>
 
+  <!-- HOME LOBBY -->
   <div id="lobby">
     <div style="text-align:center;"><div class="brand">UNO</div><div style="font-weight:900;">WORLD PRO</div></div>
     <div class="home-panel">
-      <label>Player Name</label>
-      <input type="text" id="playerName" placeholder="Enter your name" maxlength="12" />
+      <div class="profile-chip">
+        <div class="profile-row">
+          <span id="profName">Player</span>
+          <span class="lv-badge" id="profLevel">Lv.1</span>
+        </div>
+        <div class="xp-bar"><div class="xp-fill" id="profXpFill"></div></div>
+        <div class="profile-row" style="font-size:0.68rem; color:#bae6fd;">
+          <span id="profStats">Wins: 0 • XP: 0</span>
+          <span style="cursor:pointer; color:#f87171;" onclick="logoutUser()">Logout</span>
+        </div>
+      </div>
+
       <button class="btn-blue" onclick="openCreateModal()">Create Room</button>
-      <div style="text-align:center; font-size:0.7rem; font-weight:800; color:#64748b;">— OR JOIN WITH CODE —</div>
-      <input type="text" id="roomCodeInput" placeholder="4-Letter Code" maxlength="4" style="text-transform:uppercase; text-align:center; letter-spacing:3px;" />
-      <button class="btn-green" onclick="joinRoom()">Join Room</button>
+      <div style="display:flex; gap:6px;">
+        <input type="text" id="roomCodeInput" placeholder="Code" maxlength="4" style="flex:1; text-transform:uppercase; text-align:center; letter-spacing:2px;" />
+        <button class="btn-green" style="padding:0 16px;" onclick="joinRoom()">Join</button>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-yellow" style="flex:1; padding:8px; font-size:0.8rem;" onclick="openGlobalLeaderboard()">🏆 Leaderboard</button>
+        <button class="btn-purple" style="flex:1; padding:8px; font-size:0.8rem;" onclick="openAdminModal()">👑 Admin</button>
+      </div>
     </div>
   </div>
 
+  <!-- CREATE ROOM MODAL -->
   <div class="modal-bg" id="createModal">
     <div class="create-box">
-      <button class="close-x" onclick="closeCreateModal()">✕</button>
+      <button class="close-x" onclick="closeModal('createModal')">✕</button>
       <div class="ribbon-title">CREATE ROOM</div>
       <div class="cfg-row">
         <span style="color:#fde047;">Game Mode</span>
@@ -310,6 +402,7 @@
     </div>
   </div>
 
+  <!-- WAITING ROOM -->
   <div id="waitingRoom">
     <div class="wr-top">
       <div>Room ID: <span id="wrCode" style="color:#fde047;">----</span></div>
@@ -330,6 +423,7 @@
     </div>
   </div>
 
+  <!-- GAME TABLE -->
   <div id="game">
     <div class="hud-top">
       <div class="room-badge" id="gameModeBadge">CLASSIC • ----</div>
@@ -361,6 +455,7 @@
           </svg>
           <div class="avatar-box" style="width:36px; height:36px; font-size:1.1rem;" id="myAvatarBox">😊</div>
         </div>
+        <div class="room-badge" id="myLevelBadge">Lv.1</div>
         <div class="room-badge" id="turnStatus" style="color:#fff;">Waiting...</div>
         <button class="btn-green" id="passBtn" style="display:none; padding:4px 12px; font-size:0.74rem;" onclick="passTurn()">Pass Turn</button>
       </div>
@@ -370,14 +465,239 @@
 
   <div class="modal-bg" id="colorModal"><div class="diamond-wrap" id="diamondWrap"></div></div>
 
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script>
+    // --- FIREBASE SETUP ---
+    const firebaseConfig = {
+      apiKey: "AIzaSyDDQ8mqtaXBB4ci3vtsa2609g_iJSIkUx4",
+      authDomain: "uno-world-pro.firebaseapp.com",
+      projectId: "uno-world-pro",
+      storageBucket: "uno-world-pro.firebasestorage.app",
+      messagingSenderId: "336152170391",
+      appId: "1:336152170391:web:3e93b7f0fac724d74d7ed2",
+      measurementId: "G-CB6Z68EWQK"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // --- ADMIN CREDENTIALS ---
+    const ADMIN_ID = 'admin';
+    const ADMIN_PASS = 'UnoAdmin@2026';
+
+    let currentUser = null;
+    let authMode = 'signin';
+    let lastAwardedWinner = null;
+
+    function getLevelFromXp(xp) { return Math.floor((xp || 0) / 100) + 1; }
+
+    function updateProfileUI() {
+      if (!currentUser) return;
+      const xp = currentUser.xp || 0;
+      const lv = getLevelFromXp(xp);
+      document.getElementById('profName').textContent = currentUser.username;
+      document.getElementById('profLevel').textContent = `Lv.${lv}`;
+      document.getElementById('profXpFill').style.width = `${xp % 100}%`;
+      document.getElementById('profStats').textContent = `Wins: ${currentUser.wins || 0} • XP: ${xp}`;
+    }
+
+    function showLobbyAfterAuth() {
+      document.getElementById('authScreen').style.display = 'none';
+      document.getElementById('lobby').style.display = 'flex';
+      document.getElementById('creatorBadge').style.display = 'inline-flex';
+      updateProfileUI();
+    }
+
+    function switchAuthTab(mode) {
+      authMode = mode;
+      document.getElementById('tabSignIn').classList.toggle('active', mode === 'signin');
+      document.getElementById('tabCreate').classList.toggle('active', mode === 'create');
+      document.getElementById('authSubmitBtn').textContent = mode === 'signin' ? 'Sign In' : 'Create Account';
+    }
+
+    async function submitAuth() {
+      const username = document.getElementById('authUser').value.trim();
+      const password = document.getElementById('authPass').value.trim();
+      if (username.length < 3 || password.length < 3) return showToast('Min 3 characters required!');
+      const docRef = db.collection('users').doc(username.toLowerCase());
+      try {
+        const snap = await docRef.get();
+        if (authMode === 'create') {
+          if (snap.exists) return showToast('Username already taken!');
+          const newUser = { username, password, xp: 0, wins: 0, banned: false, isGuest: false, createdAt: Date.now() };
+          await docRef.set(newUser);
+          currentUser = newUser;
+          localStorage.setItem('unoSavedUser', username.toLowerCase());
+          showToast('Account created!');
+          showLobbyAfterAuth();
+        } else {
+          if (!snap.exists) return showToast('User not found!');
+          const data = snap.data();
+          if (data.banned) return showToast('🚫 Your account is BANNED by Admin!');
+          if (data.password !== password) return showToast('Wrong password!');
+          currentUser = data;
+          localStorage.setItem('unoSavedUser', username.toLowerCase());
+          showToast(`Welcome back, ${data.username}!`);
+          showLobbyAfterAuth();
+        }
+      } catch (e) {
+        showToast('Database error: ' + e.message);
+      }
+    }
+
+    async function loginAsGuest() {
+      const prefixes = ['unoplayer', 'unomaster', 'cardking', 'unopro'];
+      const randName = prefixes[Math.floor(Math.random() * prefixes.length)] + Math.floor(10000 + Math.random() * 89999);
+      const newUser = { username: randName, password: 'guest_' + Math.random().toString(36).slice(2, 8), xp: 0, wins: 0, banned: false, isGuest: true, createdAt: Date.now() };
+      try {
+        await db.collection('users').doc(randName.toLowerCase()).set(newUser);
+      } catch (e) {}
+      currentUser = newUser;
+      localStorage.setItem('unoSavedUser', randName.toLowerCase());
+      showToast(`Joined as ${randName}`);
+      showLobbyAfterAuth();
+    }
+
+    function logoutUser() {
+      localStorage.removeItem('unoSavedUser');
+      currentUser = null;
+      document.getElementById('lobby').style.display = 'none';
+      document.getElementById('authScreen').style.display = 'flex';
+    }
+
+    async function autoRestoreSession() {
+      const savedKey = localStorage.getItem('unoSavedUser');
+      if (!savedKey) {
+        document.getElementById('authScreen').style.display = 'flex';
+        return;
+      }
+      try {
+        const snap = await db.collection('users').doc(savedKey).get();
+        if (snap.exists) {
+          const data = snap.data();
+          if (data.banned) {
+            localStorage.removeItem('unoSavedUser');
+            document.getElementById('authScreen').style.display = 'flex';
+            showToast('🚫 Account is BANNED by Admin!');
+            return;
+          }
+          currentUser = data;
+          showLobbyAfterAuth();
+        } else {
+          document.getElementById('authScreen').style.display = 'flex';
+        }
+      } catch (e) {
+        document.getElementById('authScreen').style.display = 'flex';
+      }
+    }
+    autoRestoreSession();
+
+    async function awardMatchXp(won) {
+      if (!currentUser) return;
+      const gain = won ? 100 : 25;
+      currentUser.xp = (currentUser.xp || 0) + gain;
+      if (won) currentUser.wins = (currentUser.wins || 0) + 1;
+      updateProfileUI();
+      showToast(`+${gain} XP earned!`);
+      try {
+        await db.collection('users').doc(currentUser.username.toLowerCase()).update({
+          xp: currentUser.xp,
+          wins: currentUser.wins
+        });
+      } catch (e) {}
+    }
+
+    async function openGlobalLeaderboard() {
+      document.getElementById('globalLbModal').style.display = 'flex';
+      const listEl = document.getElementById('globalLbList');
+      listEl.innerHTML = 'Loading...';
+      try {
+        const snap = await db.collection('users').orderBy('xp', 'desc').limit(20).get();
+        if (snap.empty) { listEl.innerHTML = 'No players yet.'; return; }
+        let idx = 1;
+        listEl.innerHTML = snap.docs.map(d => {
+          const u = d.data();
+          return `<div class="lb-row ${idx === 1 ? 'rank-1' : ''}">
+            <span>#${idx++} ${u.username} <small>(Lv.${getLevelFromXp(u.xp)})</small></span>
+            <span>🏆 ${u.wins || 0} • ${u.xp || 0} XP</span>
+          </div>`;
+        }).join('');
+      } catch (e) { listEl.innerHTML = 'Error loading leaderboard.'; }
+    }
+
+    // --- ADMIN PANEL ---
+    function openAdminModal() {
+      document.getElementById('adminModal').style.display = 'flex';
+    }
+    function closeModal(id) {
+      document.getElementById(id).style.display = 'none';
+    }
+    function loginAdmin() {
+      const id = document.getElementById('adminIdInput').value.trim();
+      const pass = document.getElementById('adminPassInput').value.trim();
+      if (id === ADMIN_ID && pass === ADMIN_PASS) {
+        document.getElementById('adminLoginView').style.display = 'none';
+        document.getElementById('adminUsersView').style.display = 'block';
+        loadAdminUsers();
+      } else {
+        showToast('Invalid Admin ID or Password!');
+      }
+    }
+    async function loadAdminUsers() {
+      const listEl = document.getElementById('adminUsersList');
+      listEl.innerHTML = 'Loading users...';
+      try {
+        const snap = await db.collection('users').get();
+        if (snap.empty) { listEl.innerHTML = 'No registered users.'; return; }
+        listEl.innerHTML = snap.docs.map(doc => {
+          const u = doc.data();
+          const key = doc.id;
+          const lv = getLevelFromXp(u.xp);
+          return `<div class="lb-row ${u.banned ? 'banned' : ''}">
+            <div style="text-align:left;">
+              <div>${u.username} ${u.banned ? '<small style="color:#fca5a5;">(BANNED)</small>' : ''}</div>
+              <small style="color:#fde047;">Lv.${lv} • Wins: ${u.wins || 0}</small>
+            </div>
+            <div class="admin-actions">
+              <button class="sm-btn" style="background:#16a34a;" onclick="adminChangeLevel('${key}', ${lv + 1})">+Lv</button>
+              <button class="sm-btn" style="background:#f59e0b; color:#0f172a;" onclick="adminChangeLevel('${key}', ${Math.max(1, lv - 1)})">-Lv</button>
+              <button class="sm-btn" style="background:${u.banned ? '#16a34a' : '#dc2626'};" onclick="toggleBan('${key}', ${!u.banned})">${u.banned ? 'Unban' : 'Ban'}</button>
+              <button class="sm-btn" style="background:#0284c7;" onclick="adminChangePass('${key}', '${u.username}')">Pass</button>
+            </div>
+          </div>`;
+        }).join('');
+      } catch (e) { listEl.innerHTML = 'Error loading users.'; }
+    }
+    async function adminChangeLevel(docKey, newLevel) {
+      const newXp = Math.max(0, (newLevel - 1) * 100);
+      await db.collection('users').doc(docKey).update({ xp: newXp });
+      if (currentUser && currentUser.username.toLowerCase() === docKey) {
+        currentUser.xp = newXp;
+        updateProfileUI();
+      }
+      showToast(`Updated to Lv.${newLevel}!`);
+      loadAdminUsers();
+    }
+    async function toggleBan(docKey, banStatus) {
+      await db.collection('users').doc(docKey).update({ banned: banStatus });
+      showToast(banStatus ? 'User BANNED!' : 'User UNBANNED!');
+      loadAdminUsers();
+    }
+    async function adminChangePass(docKey, uname) {
+      const np = prompt(`Enter new password for ${uname}:`);
+      if (!np || np.trim().length < 3) return;
+      await db.collection('users').doc(docKey).update({ password: np.trim() });
+      showToast(`Password updated for ${uname}`);
+    }
+
+    // --- SOCKET & GAME ENGINE ---
     const socket = io();
     let currentState = null;
     let pendingWildIndex = null;
     let catchTargetId = null;
 
-    // --- SLOW FALLING SNOW / SPARKLES ---
     const spCanvas = document.getElementById('sparkleCanvas');
     const spCtx = spCanvas.getContext('2d');
     let spParticles = [];
@@ -393,7 +713,8 @@
     }
     function animateSparkles() {
       spCtx.clearRect(0, 0, spCanvas.width, spCanvas.height);
-      if (document.getElementById('lobby').style.display !== 'none') {
+      const onHome = document.getElementById('lobby').style.display !== 'none' || document.getElementById('authScreen').style.display !== 'none';
+      if (onHome) {
         spParticles.forEach(p => {
           p.y += p.vy; p.x += p.vx + Math.sin(p.phase) * 0.15; p.phase += 0.015;
           if (p.y > spCanvas.height + 6) { p.y = -6; p.x = Math.random() * spCanvas.width; }
@@ -407,11 +728,9 @@
     }
     animateSparkles();
 
-    // --- CUSTOM MP3 SOUND ENGINE ---
     const bgmAudio = new Audio('/sounds/fopihe-calm-gaming-flow-325508.mp3');
     bgmAudio.loop = true; bgmAudio.volume = 0.28;
     let musicEnabled = false; let sfxEnabled = true;
-
     const soundMap = {
       play: '/sounds/sfx-card-deal-comm-new.mp3',
       draw: '/sounds/sfx-card-draw-comm-1-new.mp3',
@@ -425,7 +744,6 @@
       green: '/sounds/uno_green.mp3',
       yellow: '/sounds/uno_yellow.mp3'
     };
-
     function playSoundList(list) {
       if (!sfxEnabled || !list || !list.length) return;
       list.forEach((key, idx) => {
@@ -436,7 +754,7 @@
     function toggleMusic() {
       musicEnabled = !musicEnabled;
       document.getElementById('musicBtn').classList.toggle('off', !musicEnabled);
-      if (musicEnabled) bgmAudio.play().catch((err) => { musicEnabled = false; document.getElementById('musicBtn').classList.add('off'); showToast('Audio error: ' + (err.name || 'file missing')); });
+      if (musicEnabled) bgmAudio.play().catch(() => { musicEnabled = false; document.getElementById('musicBtn').classList.add('off'); });
       else bgmAudio.pause();
     }
     function toggleSfx() { sfxEnabled = !sfxEnabled; document.getElementById('sfxBtn').classList.toggle('off', !sfxEnabled); }
@@ -461,7 +779,7 @@
       const n = players.length;
       grid.style.gridTemplateColumns = n === 2 ? '1fr 1fr' : (n === 3 ? '1fr 1fr 1fr' : '1fr 1fr');
       grid.style.gridTemplateRows = n <= 3 ? '1fr' : '1fr 1fr';
-      grid.innerHTML = players.map(p => `<div class="vs-cell"><div class="vs-avatar">😊</div><div class="vs-name">${p.name}</div></div>`).join('');
+      grid.innerHTML = players.map(p => `<div class="vs-cell"><div class="vs-avatar">😊</div><div class="vs-name">${p.name} <span style="color:#fde047;">Lv.${p.level || 1}</span></div></div>`).join('');
       ov.style.display = 'block';
       setTimeout(() => { ov.style.display = 'none'; playDealAnimation(players); }, 2100);
     }
@@ -504,12 +822,10 @@
       const layer = document.getElementById('flyLayer');
       const deckRect = document.getElementById('drawDeckWrap').getBoundingClientRect();
       const topRect = document.getElementById('topCardSlot').getBoundingClientRect();
-
       if (anim.type === 'play') {
         const start = getPlayerCoords(anim.fromId);
         const el = document.createElement('div');
-        el.className = 'flying-card';
-        el.innerHTML = anim.card ? createCardSVG(anim.card) : createBackSVG();
+        el.className = 'flying-card'; el.innerHTML = anim.card ? createCardSVG(anim.card) : createBackSVG();
         el.style.left = start.x + 'px'; el.style.top = start.y + 'px';
         el.style.transform = 'translate(0,0) scale(0.95)';
         layer.appendChild(el); void el.offsetWidth;
@@ -534,53 +850,49 @@
     }
 
     const cfg = { totalTime: '5', rules: { stack: true, swapHand7: false, doubleSkip: false, rule07: false, forcedPlay: false } };
-    const COLOR_HEX = {
-      red:'#ef4444', blue:'#3b82f6', green:'#22c55e', yellow:'#eab308',
-      pink:'#ec4899', teal:'#14b8a6', purple:'#9333ea', orange:'#f97316',
-      wild:'#111827'
-    };
+    const COLOR_HEX = { red:'#ef4444', blue:'#3b82f6', green:'#22c55e', yellow:'#eab308', pink:'#ec4899', teal:'#14b8a6', purple:'#9333ea', orange:'#f97316', wild:'#111827' };
 
     function onModeChange() {
       const mode = document.getElementById('deckModeSelect').value;
       const pSel = document.getElementById('maxPlayersSelect');
       if (mode === 'teams') { pSel.value = '4'; pSel.disabled = true; }
-      else { pSel.disabled = false; }
+      else pSel.disabled = false;
     }
     function toggleFullscreen() {
       if (!document.fullscreenElement) { document.documentElement.requestFullscreen?.().catch(()=>{}); document.getElementById('fsBtn').textContent = '⛶ Exit'; }
       else { document.exitFullscreen?.().catch(()=>{}); document.getElementById('fsBtn').textContent = '⛶ Full'; }
     }
     function openCreateModal() { document.getElementById('createModal').style.display = 'flex'; }
-    function closeCreateModal() { document.getElementById('createModal').style.display = 'none'; }
     function setCfg(k, v) { cfg[k] = v; ['3','5','unlimited'].forEach(x => document.getElementById('t-'+x)?.classList.toggle('active', x===v)); }
     function toggleRule(r) { cfg.rules[r] = !cfg.rules[r]; document.getElementById('r-'+r).classList.toggle('active', cfg.rules[r]); }
     function confirmCreateRoom() {
-      closeCreateModal();
+      closeModal('createModal');
       socket.emit('createRoom', {
-        name: document.getElementById('playerName').value.trim() || 'Host',
-        settings: {
-          ...cfg,
-          mode: document.getElementById('deckModeSelect').value,
-          maxPlayers: Number(document.getElementById('maxPlayersSelect').value)
-        }
+        name: currentUser ? currentUser.username : 'Host',
+        level: currentUser ? getLevelFromXp(currentUser.xp) : 1,
+        settings: { ...cfg, mode: document.getElementById('deckModeSelect').value, maxPlayers: Number(document.getElementById('maxPlayersSelect').value) }
       });
     }
     function joinRoom() {
       const roomId = document.getElementById('roomCodeInput').value.trim().toUpperCase();
       if (!roomId) return showToast('Enter room code!');
-      socket.emit('joinRoom', { roomId, name: document.getElementById('playerName').value.trim() || 'Player' });
+      socket.emit('joinRoom', {
+        roomId,
+        name: currentUser ? currentUser.username : 'Player',
+        level: currentUser ? getLevelFromXp(currentUser.xp) : 1
+      });
     }
     function copyInvite() { if (currentState) { navigator.clipboard?.writeText(currentState.roomId).catch(()=>{}); showToast(`Copied ${currentState.roomId}`); } }
     function swapTeam(targetId) { socket.emit('swapTeam', { targetId }); }
     function startGame() { socket.emit('startGame'); }
-    function restartGame() { document.getElementById('leaderboardModal').style.display = 'none'; socket.emit('restartGame'); }
+    function restartGame() { lastAwardedWinner = null; document.getElementById('leaderboardModal').style.display = 'none'; socket.emit('restartGame'); }
     function passTurn() { socket.emit('passTurn'); }
     function callUno() { socket.emit('callUno'); }
     function catchUno() { if (catchTargetId) socket.emit('catchUno', { targetId: catchTargetId }); }
     function drawAction() { if (currentState && currentState.isMyTurn) socket.emit('drawCard'); }
     function exitGame() {
       if (confirm('Exit room?')) {
-        socket.emit('leaveRoom'); currentState = null;
+        socket.emit('leaveRoom'); currentState = null; lastAwardedWinner = null;
         document.body.classList.remove('dark-side');
         document.getElementById('game').style.display = 'none';
         document.getElementById('waitingRoom').style.display = 'none';
@@ -665,6 +977,7 @@
       const isTeams = state.settings.mode === 'teams';
 
       if (!state.started && !state.winner) {
+        lastAwardedWinner = null;
         document.getElementById('waitingRoom').style.display = 'flex';
         document.getElementById('game').style.display = 'none';
         document.getElementById('leaderboardModal').style.display = 'none';
@@ -672,7 +985,6 @@
         document.getElementById('wrModeLabel').textContent = state.settings.mode.toUpperCase();
         document.getElementById('wrSpecCount').textContent = state.spectatorCount || 0;
         document.getElementById('wrSideDesc').textContent = isTeams ? 'Host can swap Team A / Team B players!' : `Share code with up to ${state.settings.maxPlayers} friends.`;
-
         const slotsEl = document.getElementById('wrSlots');
         slotsEl.innerHTML = '';
         for (let i = 0; i < state.settings.maxPlayers; i++) {
@@ -682,7 +994,7 @@
           if (p) {
             const teamHtml = isTeams ? `<div class="team-badge ${p.team}">Team ${p.team}</div>` : '';
             const swapHtml = (isTeams && isHost) ? `<button class="swap-btn" onclick="swapTeam('${p.id}')">⇄ Swap</button>` : '';
-            div.innerHTML = `<div class="wr-avatar filled ${i===0?'host':''}">😊</div><div class="wr-name">${p.name}</div>${teamHtml}${swapHtml}`;
+            div.innerHTML = `<div class="wr-avatar filled ${i===0?'host':''}">😊</div><div class="wr-name">${p.name} <span style="color:#fde047;">Lv.${p.level || 1}</span></div>${teamHtml}${swapHtml}`;
           } else {
             div.innerHTML = `<div class="wr-avatar">👤</div><div class="wr-name">Opponent</div>`;
           }
@@ -695,6 +1007,7 @@
 
       document.getElementById('waitingRoom').style.display = 'none';
       document.getElementById('game').style.display = 'flex';
+      document.getElementById('myLevelBadge').textContent = `Lv.${currentUser ? getLevelFromXp(currentUser.xp) : 1}`;
 
       const catchable = state.players.find(p => p.id !== socket.id && p.canBeCaught);
       const cBtn = document.getElementById('catchBtn');
@@ -708,6 +1021,7 @@
       }
 
       if (state.animEvent?.type === 'startIntro') {
+        lastAwardedWinner = null;
         document.getElementById('leaderboardModal').style.display = 'none';
         playVSIntro(state.players);
       }
@@ -717,12 +1031,21 @@
         document.getElementById('lbTitle').textContent = `🏆 ${state.winner} WINS!`;
         document.getElementById('lbList').innerHTML = state.leaderboard.map(r => `
           <div class="lb-row ${r.rank === 1 ? 'rank-1' : ''}">
-            <span>#${r.rank} ${r.name}${isTeams ? ` (Team ${r.team})` : ''}</span>
+            <span>#${r.rank} ${r.name} <small>(Lv.${r.level || 1})</small>${isTeams ? ` (Team ${r.team})` : ''}</span>
             <span>${r.cardCount === 0 ? '🏆 WINNER' : `${r.cardCount} cards`}</span>
           </div>
         `).join('');
         document.getElementById('lbPlayAgainBtn').style.display = isHost ? 'block' : 'none';
         document.getElementById('lbWaitHost').style.display = isHost ? 'none' : 'block';
+
+        if (!state.isSpectator && lastAwardedWinner !== state.winner) {
+          lastAwardedWinner = state.winner;
+          const me = state.players.find(p => p.id === socket.id);
+          const didWin = state.settings.mode === 'teams'
+            ? (me && state.winner === `Team ${me.team}`)
+            : (me && state.winner === me.name);
+          awardMatchXp(didWin);
+        }
       } else {
         document.getElementById('leaderboardModal').style.display = 'none';
       }
@@ -757,7 +1080,7 @@
             </svg>
             <div class="avatar-box ${p.isTurn ? 'active-turn' : ''}">😊</div>
           </div>
-          <div class="name-tag">${p.name}${teamDot}</div>
+          <div class="name-tag">${p.name}${teamDot} <span style="color:#fde047;">Lv.${p.level || 1}</span></div>
           <div class="opp-cards-fan">${'<div class="opp-mini-back"></div>'.repeat(Math.min(p.cardCount, 5))}<span class="opp-count-badge">${p.cardCount}</span></div>
         `;
         layer.appendChild(div);
