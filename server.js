@@ -9,8 +9,10 @@ const io = new Server(server);
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-const COLORS = ['red', 'blue', 'green', 'yellow'];
-const VALUES = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'skip', 'reverse', 'draw2'];
+const LIGHT_COLORS = ['red', 'blue', 'green', 'yellow'];
+const DARK_COLORS = ['pink', 'teal', 'purple', 'orange'];
+const CLASSIC_VALUES = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'skip', 'reverse', 'draw2'];
+const FLIP_VALUES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'skip', 'reverse', 'draw1', 'flip'];
 
 const rooms = {};
 
@@ -22,19 +24,55 @@ function shuffle(arr) {
   return arr;
 }
 
-function createDeck() {
+function createDeck(mode = 'classic') {
   const deck = [];
-  for (const color of COLORS) {
-    for (const value of VALUES) {
-      deck.push({ color, value });
-      if (value !== '0') deck.push({ color, value });
+  if (mode === 'flip') {
+    for (let i = 0; i < LIGHT_COLORS.length; i++) {
+      const lc = LIGHT_COLORS[i];
+      const dc = DARK_COLORS[i];
+      for (const lv of FLIP_VALUES) {
+        let dv = lv;
+        if (lv === 'draw1') dv = 'draw5';
+        if (lv === 'skip') dv = 'skipAll';
+        deck.push({
+          light: { color: lc, value: lv },
+          dark: { color: dc, value: dv }
+        });
+        deck.push({
+          light: { color: lc, value: lv },
+          dark: { color: dc, value: dv }
+        });
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      deck.push({
+        light: { color: 'wild', value: 'wild' },
+        dark: { color: 'wild', value: 'wild' }
+      });
+      deck.push({
+        light: { color: 'wild', value: 'draw2' },
+        dark: { color: 'wild', value: 'draw5' }
+      });
+    }
+  } else {
+    for (const color of LIGHT_COLORS) {
+      for (const value of CLASSIC_VALUES) {
+        deck.push({ color, value });
+        if (value !== '0') deck.push({ color, value });
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      deck.push({ color: 'wild', value: 'wild' });
+      deck.push({ color: 'wild', value: 'draw4' });
     }
   }
-  for (let i = 0; i < 4; i++) {
-    deck.push({ color: 'wild', value: 'wild' });
-    deck.push({ color: 'wild', value: 'draw4' });
-  }
   return shuffle(deck);
+}
+
+function getCardFace(card, side = 'light') {
+  if (!card) return null;
+  if (card.light && card.dark) return side === 'dark' ? card.dark : card.light;
+  return card;
 }
 
 function drawCard(room) {
@@ -46,17 +84,19 @@ function drawCard(room) {
   return room.deck.pop();
 }
 
-function isPlayable(card, topCard, activeColor, pendingDraw, pendingDrawType, rules = {}) {
-  if (!card || !topCard) return false;
+function isPlayable(cardFace, topFace, activeColor, pendingDraw, pendingDrawType, rules = {}) {
+  if (!cardFace || !topFace) return false;
   if (pendingDraw > 0) {
     if (!rules.stack) return false;
-    if (pendingDrawType === 'draw4') return card.value === 'draw4';
-    if (pendingDrawType === 'draw2') return card.value === 'draw2' || card.value === 'draw4';
+    if (pendingDrawType === 'draw5') return cardFace.value === 'draw5';
+    if (pendingDrawType === 'draw4') return cardFace.value === 'draw4' || cardFace.value === 'draw5';
+    if (pendingDrawType === 'draw2') return ['draw2', 'draw4', 'draw5'].includes(cardFace.value);
+    if (pendingDrawType === 'draw1') return ['draw1', 'draw2', 'draw4', 'draw5'].includes(cardFace.value);
     return false;
   }
-  if (card.color === 'wild') return true;
-  if (card.color === activeColor) return true;
-  if (card.value === topCard.value) return true;
+  if (cardFace.color === 'wild') return true;
+  if (cardFace.color === activeColor) return true;
+  if (cardFace.value === topFace.value) return true;
   return false;
 }
 
@@ -74,7 +114,12 @@ function clearTimers(room) {
 function getLeaderboard(room) {
   return [...room.players]
     .sort((a, b) => a.hand.length - b.hand.length)
-    .map((p, idx) => ({ rank: idx + 1, name: p.name, cardCount: p.hand.length }));
+    .map((p, idx) => ({
+      rank: idx + 1,
+      name: p.name,
+      team: p.team,
+      cardCount: p.hand.length
+    }));
 }
 
 function finishByLowestCards(roomId, reason) {
@@ -82,7 +127,12 @@ function finishByLowestCards(roomId, reason) {
   if (!room || room.winner) return;
   clearTimers(room);
   const lb = getLeaderboard(room);
-  room.winner = lb[0]?.name || 'No one';
+  const top = lb[0];
+  if (room.settings.mode === 'teams' && top) {
+    room.winner = `Team ${top.team}`;
+  } else {
+    room.winner = top?.name || 'No one';
+  }
   room.leaderboard = lb;
   room.pendingDraw = 0;
   room.pendingDrawType = null;
@@ -136,17 +186,18 @@ function autoPlayCurrentTurn(roomId) {
   const player = room.players[room.currentTurn];
   if (!player) return;
 
-  const topCard = room.discardPile[room.discardPile.length - 1];
+  const topFace = getCardFace(room.discardPile[room.discardPile.length - 1], room.side);
   const playableIndices = [];
   player.hand.forEach((c, idx) => {
-    if (isPlayable(c, topCard, room.activeColor, room.pendingDraw, room.pendingDrawType, room.settings.rules)) {
+    if (isPlayable(getCardFace(c, room.side), topFace, room.activeColor, room.pendingDraw, room.pendingDrawType, room.settings.rules)) {
       playableIndices.push(idx);
     }
   });
 
   if (playableIndices.length > 0) {
     const pick = playableIndices[Math.floor(Math.random() * playableIndices.length)];
-    const randColor = COLORS[Math.floor(Math.random() * COLORS.length)];
+    const cols = room.side === 'dark' ? DARK_COLORS : LIGHT_COLORS;
+    const randColor = cols[Math.floor(Math.random() * cols.length)];
     executePlayCard(roomId, player.id, pick, randColor, true);
   } else {
     executeDrawCard(roomId, player.id, true);
@@ -159,10 +210,10 @@ function checkAutoPenaltyDraw(roomId) {
 
   const nextPlayer = room.players[room.currentTurn];
   if (!nextPlayer) return;
-  const topCard = room.discardPile[room.discardPile.length - 1];
+  const topFace = getCardFace(room.discardPile[room.discardPile.length - 1], room.side);
 
   const hasCounter = nextPlayer.hand.some(c =>
-    isPlayable(c, topCard, room.activeColor, room.pendingDraw, room.pendingDrawType, room.settings.rules)
+    isPlayable(getCardFace(c, room.side), topFace, room.activeColor, room.pendingDraw, room.pendingDrawType, room.settings.rules)
   );
 
   if (!hasCounter) {
@@ -188,12 +239,14 @@ function checkAutoPenaltyDraw(roomId) {
 function broadcastState(roomId, soundEvents = [], animEvent = null) {
   const room = rooms[roomId];
   if (!room) return;
-  const topCard = room.discardPile[room.discardPile.length - 1] || null;
+  const topRaw = room.discardPile[room.discardPile.length - 1] || null;
+  const topCard = getCardFace(topRaw, room.side);
   const sounds = Array.isArray(soundEvents) ? soundEvents : (soundEvents ? [soundEvents] : []);
 
   const shared = {
     roomId,
     settings: room.settings,
+    side: room.side,
     started: room.started,
     winner: room.winner,
     leaderboard: room.leaderboard || [],
@@ -218,12 +271,13 @@ function broadcastState(roomId, soundEvents = [], animEvent = null) {
       players: room.players.map((pl, i) => ({
         id: pl.id,
         name: pl.name,
+        team: pl.team,
         cardCount: pl.hand.length,
         isTurn: i === room.currentTurn,
         calledUno: pl.calledUno,
         canBeCaught: pl.hand.length === 1 && !pl.calledUno && !!pl.canBeCaught
       })),
-      hand: p.hand,
+      hand: p.hand.map(c => getCardFace(c, room.side)),
       isMyTurn: idx === room.currentTurn && room.started && !room.winner,
       drawnPlayable: idx === room.currentTurn && room.hasDrawnPlayable
     });
@@ -236,6 +290,7 @@ function broadcastState(roomId, soundEvents = [], animEvent = null) {
       players: room.players.map((pl, i) => ({
         id: pl.id,
         name: pl.name,
+        team: pl.team,
         cardCount: pl.hand.length,
         isTurn: i === room.currentTurn,
         calledUno: pl.calledUno,
@@ -253,7 +308,8 @@ function beginNewMatch(roomId) {
   if (!room || room.players.length < 2) return;
 
   clearTimers(room);
-  room.deck = createDeck();
+  room.side = 'light';
+  room.deck = createDeck(room.settings.mode);
   room.discardPile = [];
   room.started = true;
   room.winner = null;
@@ -272,12 +328,14 @@ function beginNewMatch(roomId) {
   });
 
   let first = drawCard(room);
-  while (first.color === 'wild' || ['draw2', 'skip', 'reverse'].includes(first.value)) {
+  let firstFace = getCardFace(first, room.side);
+  while (firstFace.color === 'wild' || ['draw1', 'draw2', 'draw4', 'draw5', 'skip', 'skipAll', 'reverse', 'flip'].includes(firstFace.value)) {
     room.deck.unshift(first);
     first = drawCard(room);
+    firstFace = getCardFace(first, room.side);
   }
   room.discardPile.push(first);
-  room.activeColor = first.color;
+  room.activeColor = firstFace.color;
   room.lastLog = `Match started! ${room.players[0].name}'s turn.`;
 
   broadcastState(roomId, ['play'], { type: 'startIntro' });
@@ -297,29 +355,35 @@ function executePlayCard(roomId, playerId, cardIndex, chosenColor, isAuto = fals
   const pIndex = room.players.findIndex(p => p.id === playerId);
   if (pIndex !== room.currentTurn) return;
 
-  // Next player took their turn -> close "Caught!" window for everyone else
   room.players.forEach(pl => { pl.canBeCaught = false; });
 
   const player = room.players[pIndex];
-  const card = player.hand[cardIndex];
-  const topCard = room.discardPile[room.discardPile.length - 1];
+  const rawCard = player.hand[cardIndex];
+  const card = getCardFace(rawCard, room.side);
+  const topFace = getCardFace(room.discardPile[room.discardPile.length - 1], room.side);
 
-  if (!card || !isPlayable(card, topCard, room.activeColor, room.pendingDraw, room.pendingDrawType, room.settings.rules)) {
-    return io.to(playerId).emit('errorMsg', room.pendingDraw > 0 ? `Play ${room.pendingDrawType === 'draw4' ? '+4' : '+2 / +4'}!` : "Can't play that card!");
+  if (!card || !isPlayable(card, topFace, room.activeColor, room.pendingDraw, room.pendingDrawType, room.settings.rules)) {
+    return io.to(playerId).emit('errorMsg', room.pendingDraw > 0 ? 'Stack a valid draw card!' : "Can't play that card!");
   }
 
   player.hand.splice(cardIndex, 1);
-  room.discardPile.push(card);
+  room.discardPile.push(rawCard);
   room.hasDrawnPlayable = false;
-  room.activeColor = card.color === 'wild' ? (chosenColor || 'red') : card.color;
+  room.activeColor = card.color === 'wild' ? (chosenColor || (room.side === 'dark' ? 'pink' : 'red')) : card.color;
 
+  // TEAM WIN: Kisi bhi EK player ke cards khatam (0) hote hi poori team jeet jayegi!
   if (player.hand.length === 0) {
     clearTimers(room);
-    room.winner = player.name;
+    if (room.settings.mode === 'teams') {
+      room.winner = `Team ${player.team}`;
+      room.lastLog = `🏆 ${player.name} finished! TEAM ${player.team} WINS!`;
+    } else {
+      room.winner = player.name;
+      room.lastLog = `🏆 ${player.name} wins!`;
+    }
     room.leaderboard = getLeaderboard(room);
     room.pendingDraw = 0;
     room.pendingDrawType = null;
-    room.lastLog = `🏆 ${player.name} wins!`;
     broadcastState(roomId, ['play'], { type: 'play', fromId: playerId, card });
     return;
   }
@@ -350,17 +414,31 @@ function executePlayCard(roomId, playerId, cardIndex, chosenColor, isAuto = fals
     extraMsg += ' (Hands rotated!)';
   }
 
-  if (card.color === 'wild' && chosenColor) sounds.push(chosenColor);
+  if (card.color === 'wild' && LIGHT_COLORS.includes(chosenColor)) sounds.push(chosenColor);
 
-  if (card.value === 'skip') {
+  if (card.value === 'flip') {
+    room.side = room.side === 'light' ? 'dark' : 'light';
+    const newTop = getCardFace(rawCard, room.side);
+    room.activeColor = newTop.color === 'wild' ? (room.side === 'dark' ? 'pink' : 'red') : newTop.color;
+    room.lastLog = `🔄 ${player.name} FLIPPED the deck to ${room.side.toUpperCase()} side!`;
+  } else if (card.value === 'skip') {
     skip = (rules.doubleSkip && room.players.length > 2) ? 3 : 2;
     room.lastLog = `${player.name} played ${rules.doubleSkip ? 'DOUBLE SKIP' : 'SKIP'}!`;
+    sounds.push('skip');
+  } else if (card.value === 'skipAll') {
+    skip = 0; // Everyone else skipped — same player goes again!
+    room.lastLog = `${player.name} played SKIP EVERYONE! Go again!`;
     sounds.push('skip');
   } else if (card.value === 'reverse') {
     if (room.players.length === 2) skip = 2;
     else room.direction *= -1;
     room.lastLog = `${player.name} reversed direction!`;
     sounds.push('reverse');
+  } else if (card.value === 'draw1') {
+    room.pendingDraw += 1;
+    room.pendingDrawType = 'draw1';
+    room.lastLog = `${player.name} played +1! (Total +${room.pendingDraw})`;
+    sounds.push('draw2');
   } else if (card.value === 'draw2') {
     room.pendingDraw += 2;
     room.pendingDrawType = 'draw2';
@@ -371,11 +449,15 @@ function executePlayCard(roomId, playerId, cardIndex, chosenColor, isAuto = fals
     room.pendingDrawType = 'draw4';
     room.lastLog = `${player.name} played +4! (Total +${room.pendingDraw})`;
     sounds.push('draw4');
+  } else if (card.value === 'draw5') {
+    room.pendingDraw += 5;
+    room.pendingDrawType = 'draw5';
+    room.lastLog = `${player.name} played +5! (Total +${room.pendingDraw})`;
+    sounds.push('draw4');
   } else {
     room.lastLog = `${isAuto ? '⏱ Auto: ' : ''}${player.name} played ${room.activeColor.toUpperCase()} ${card.value.toUpperCase()}${extraMsg}`;
   }
 
-  // Open Caught! window if player reached 1 card WITHOUT calling UNO
   if (player.hand.length === 1 && !player.calledUno) {
     player.canBeCaught = true;
     room.lastLog += ` — ${player.name} forgot UNO!`;
@@ -395,14 +477,13 @@ function executeDrawCard(roomId, playerId, isAuto = false) {
   const pIndex = room.players.findIndex(p => p.id === playerId);
   if (pIndex !== room.currentTurn) return;
 
-  // Drawing closes the Caught! window for previous players
   room.players.forEach(pl => { pl.canBeCaught = false; });
 
   const player = room.players[pIndex];
-  const topCard = room.discardPile[room.discardPile.length - 1];
+  const topFace = getCardFace(room.discardPile[room.discardPile.length - 1], room.side);
 
   if (!isAuto && room.pendingDraw === 0 && room.settings.rules?.forcedPlay) {
-    const hasMatch = player.hand.some(c => isPlayable(c, topCard, room.activeColor, 0, null, room.settings.rules));
+    const hasMatch = player.hand.some(c => isPlayable(getCardFace(c, room.side), topFace, room.activeColor, 0, null, room.settings.rules));
     if (hasMatch) return io.to(playerId).emit('errorMsg', 'Forced Play is ON! Play your matching card.');
   }
 
@@ -425,7 +506,7 @@ function executeDrawCard(roomId, playerId, isAuto = false) {
   player.hand.push(newCard);
   player.calledUno = false;
   player.canBeCaught = false;
-  const canPlayDrawn = !isAuto && isPlayable(newCard, topCard, room.activeColor, 0, null, room.settings.rules);
+  const canPlayDrawn = !isAuto && isPlayable(getCardFace(newCard, room.side), topFace, room.activeColor, 0, null, room.settings.rules);
 
   if (canPlayDrawn) {
     room.hasDrawnPlayable = true;
@@ -464,7 +545,7 @@ function removePlayerFromRoom(socket) {
 
   if (room.started && !room.winner && room.players.length === 1) {
     clearTimers(room);
-    room.winner = room.players[0].name;
+    room.winner = room.settings.mode === 'teams' ? `Team ${room.players[0].team}` : room.players[0].name;
     room.leaderboard = getLeaderboard(room);
     room.pendingDraw = 0;
     room.pendingDrawType = null;
@@ -480,19 +561,22 @@ function removePlayerFromRoom(socket) {
 io.on('connection', (socket) => {
   socket.on('createRoom', ({ name, settings }) => {
     const roomId = Math.random().toString(36).substring(2, 6).toUpperCase();
-    const maxPlayers = Math.min(5, Math.max(2, Number(settings?.maxPlayers) || 5));
+    const mode = ['classic', 'flip', 'teams'].includes(settings?.mode) ? settings.mode : 'classic';
+    const maxPlayers = mode === 'teams' ? 4 : Math.min(5, Math.max(2, Number(settings?.maxPlayers) || 5));
 
     rooms[roomId] = {
       settings: {
+        mode,
         totalTime: settings?.totalTime || '5',
         maxPlayers,
         allowSpectate: settings?.allowSpectate !== false,
         rules: settings?.rules || { stack: true }
       },
-      players: [{ id: socket.id, name: name?.trim() || 'Host', hand: [], calledUno: false, canBeCaught: false }],
+      players: [{ id: socket.id, name: name?.trim() || 'Host', team: 'A', hand: [], calledUno: false, canBeCaught: false }],
       spectators: [],
       deck: [],
       discardPile: [],
+      side: 'light',
       activeColor: null,
       pendingDraw: 0,
       pendingDrawType: null,
@@ -532,12 +616,28 @@ io.on('connection', (socket) => {
       return socket.emit('errorMsg', `Room full! Max ${room.settings.maxPlayers} players.`);
     }
 
+    const countA = room.players.filter(p => p.team === 'A').length;
+    const countB = room.players.filter(p => p.team === 'B').length;
+    const assignedTeam = countA <= countB ? 'A' : 'B';
+
     const safeName = name?.trim() || `Player ${room.players.length + 1}`;
-    room.players.push({ id: socket.id, name: safeName, hand: [], calledUno: false, canBeCaught: false });
+    room.players.push({ id: socket.id, name: safeName, team: assignedTeam, hand: [], calledUno: false, canBeCaught: false });
     room.lastLog = `${safeName} joined!`;
     socket.join(id);
     socket.data.roomId = id;
     broadcastState(id, []);
+  });
+
+  // HOST-ONLY TEAM SWAP IN WAITING ROOM
+  socket.on('swapTeam', ({ targetId }) => {
+    const roomId = socket.data.roomId;
+    const room = rooms[roomId];
+    if (!room || room.started || room.settings.mode !== 'teams') return;
+    if (room.players[0]?.id !== socket.id) return; // Host only!
+    const target = room.players.find(p => p.id === targetId);
+    if (!target) return;
+    target.team = target.team === 'A' ? 'B' : 'A';
+    broadcastState(roomId, []);
   });
 
   socket.on('startGame', () => {
@@ -578,13 +678,12 @@ io.on('connection', (socket) => {
     const player = room.players.find(p => p.id === socket.id);
     if (player && player.hand.length <= 2) {
       player.calledUno = true;
-      player.canBeCaught = false; // Saved themselves!
+      player.canBeCaught = false;
       room.lastLog = `🔥 ${player.name} called UNO!`;
       broadcastState(roomId, ['uno']);
     }
   });
 
-  // CAUGHT! PENALTY (+2 cards)
   socket.on('catchUno', ({ targetId }) => {
     const roomId = socket.data.roomId;
     const room = rooms[roomId];
