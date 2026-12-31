@@ -10,7 +10,9 @@
       margin: 0; padding: 0; height: 100dvh; width: 100vw; overflow: hidden;
       background: linear-gradient(180deg, #0284c7 0%, #38bdf8 45%, #bae6fd 100%);
       color: #fff; display: flex; flex-direction: column;
+      transition: background 0.5s ease;
     }
+    body.dark-side { background: linear-gradient(180deg, #0f0728 0%, #3b0764 55%, #1e1b4b 100%); }
 
     #rotateOverlay {
       position: fixed; inset: 0; z-index: 999;
@@ -31,7 +33,9 @@
       transform: translateX(-50%); border-radius: 50%;
       background: radial-gradient(circle at 50% 18%, #bef264 0%, #84cc16 32%, #4d7c0f 65%, #166534 100%);
       box-shadow: inset 0 24px 50px rgba(255,255,255,0.35), 0 -14px 36px rgba(14,165,233,0.45);
+      transition: background 0.5s ease;
     }
+    body.dark-side .planet { background: radial-gradient(circle at 50% 18%, #581c87 0%, #312e81 40%, #0f172a 78%); }
     .uno-ground-mark {
       position: absolute; top: 46%; left: 50%; transform: translate(-50%,-50%) perspective(500px) rotateX(52deg) rotateZ(-5deg);
       font-size: 5.5rem; font-weight: 900; font-style: italic; letter-spacing: 6px; color: rgba(101,163,13,0.5);
@@ -51,7 +55,6 @@
     .creator-badge svg { width: 16px; height: 16px; flex-shrink: 0; }
     .creator-badge span.label { color: #fde047; font-size: 0.62rem; text-transform: uppercase; margin-right: 2px; }
 
-    /* CAUGHT! FLOATING BUTTON */
     #catchBtn {
       position: fixed; right: 18px; bottom: 96px; z-index: 45;
       display: none; background: linear-gradient(180deg, #f59e0b, #dc2626);
@@ -151,6 +154,10 @@
     .wr-avatar.filled { background: linear-gradient(135deg,#f8fafc,#cbd5e1); border-color: #fde047; }
     .wr-avatar.host::before { content: '👑'; position: absolute; top: -14px; left: -10px; font-size: 1.3rem; }
     .wr-name { background: rgba(0,0,0,0.45); padding: 2px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 800; }
+    .team-badge { font-size: 0.65rem; font-weight: 900; padding: 2px 9px; border-radius: 10px; color: #fff; }
+    .team-badge.A { background: #ef4444; }
+    .team-badge.B { background: #3b82f6; }
+    .swap-btn { background: #fde047; color: #0f172a; font-size: 0.65rem; padding: 3px 9px; border-radius: 10px; margin-top: 2px; }
     .wr-side { width: 190px; background: rgba(0,0,0,0.22); border: 2px solid rgba(255,255,255,0.3); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 0.76rem; }
     .wr-bottom { display: flex; align-items: center; justify-content: center; gap: 20px; padding-bottom: 6px; }
 
@@ -234,7 +241,7 @@
 
   <div id="leaderboardModal">
     <div class="lb-box">
-      <h2 style="margin:0; color:#fde047; font-size:1.8rem;">🏆 MATCH RESULTS</h2>
+      <h2 style="margin:0; color:#fde047; font-size:1.8rem;" id="lbTitle">🏆 MATCH RESULTS</h2>
       <div class="lb-list" id="lbList"></div>
       <button class="btn-yellow" id="lbPlayAgainBtn" style="display:none; width:100%;" onclick="restartGame()">Play Again</button>
       <div id="lbWaitHost" style="color:#cbd5e1; font-weight:700; display:none;">Waiting for host to start next match...</div>
@@ -270,20 +277,30 @@
       <button class="close-x" onclick="closeCreateModal()">✕</button>
       <div class="ribbon-title">CREATE ROOM</div>
       <div class="cfg-row">
+        <span style="color:#fde047;">Game Mode</span>
+        <select id="deckModeSelect" onchange="onModeChange()">
+          <option value="classic">Classic</option>
+          <option value="flip">UNO Flip! (Light/Dark)</option>
+          <option value="teams">UNO Teams (2v2)</option>
+        </select>
+        <span style="color:#fde047;">Players</span>
+        <select id="maxPlayersSelect">
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5" selected>5</option>
+        </select>
+      </div>
+      <div class="cfg-row">
         <span style="color:#fde047;">Total time</span>
         <div class="radio-pill" id="t-3" onclick="setCfg('totalTime','3')">3 min</div>
         <div class="radio-pill active" id="t-5" onclick="setCfg('totalTime','5')">5 min</div>
         <div class="radio-pill" id="t-unlimited" onclick="setCfg('totalTime','unlimited')">Unlimited</div>
       </div>
-      <div class="cfg-row">
-        <span style="color:#fde047;">Max Players</span>
-        <select id="maxPlayersSelect"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option></select>
-        <span style="color:#bae6fd; font-size:0.74rem;">(Classic Mode)</span>
-      </div>
       <div class="rules-grid">
         <div class="rule-tile" id="r-swapHand7" onclick="toggleRule('swapHand7')">🔄<br/>Swap 7's</div>
         <div class="rule-tile" id="r-doubleSkip" onclick="toggleRule('doubleSkip')">⊘⊘<br/>Double Skip</div>
-        <div class="rule-tile active" id="r-stack" onclick="toggleRule('stack')">➕<br/>Stack +2/+4</div>
+        <div class="rule-tile active" id="r-stack" onclick="toggleRule('stack')">➕<br/>Stack Draw</div>
         <div class="rule-tile" id="r-rule07" onclick="toggleRule('rule07')">0-7<br/>0-7 Rule</div>
         <div class="rule-tile" id="r-forcedPlay" onclick="toggleRule('forcedPlay')">⚡<br/>Forced Play</div>
       </div>
@@ -296,13 +313,14 @@
   <div id="waitingRoom">
     <div class="wr-top">
       <div>Room ID: <span id="wrCode" style="color:#fde047;">----</span></div>
+      <div id="wrModeLabel" style="background:rgba(0,0,0,0.3); padding:3px 10px; border-radius:12px; font-size:0.74rem;">CLASSIC</div>
       <button class="pill-btn" style="background:#16a34a;" onclick="copyInvite()">Copy</button>
     </div>
     <div class="wr-body">
       <div class="wr-slots" id="wrSlots"></div>
       <div class="wr-side">
         <div style="font-weight:900; color:#fde047;">Spectate: <span id="wrSpecCount">0</span></div>
-        <div style="flex:1;">Share code with up to <strong id="wrMaxP">5</strong> friends.</div>
+        <div style="flex:1;" id="wrSideDesc">Share code with friends.</div>
         <button class="btn-green" onclick="copyInvite()">Invite Friends</button>
       </div>
     </div>
@@ -331,7 +349,6 @@
       <div class="discard-stack" id="topCardSlot"></div>
     </div>
 
-    <!-- CAUGHT! PENALTY BUTTON -->
     <button id="catchBtn" onclick="catchUno()">🚨 CAUGHT! +2</button>
     <button class="call-uno-3d" id="unoBtn" onclick="callUno()"><small>CALL</small><span>UNO</span></button>
 
@@ -424,7 +441,6 @@
     }
     function toggleSfx() { sfxEnabled = !sfxEnabled; document.getElementById('sfxBtn').classList.toggle('off', !sfxEnabled); }
 
-    // --- CIRCULAR 20S TIMER ---
     const RING_CIRCUM = 157;
     function updateTimerRings(timeLeft) {
       if (!currentState) return;
@@ -439,7 +455,6 @@
       });
     }
 
-    // --- VS INTRO & DEALING ---
     function playVSIntro(players) {
       const ov = document.getElementById('vsOverlay');
       const grid = document.getElementById('vsGrid');
@@ -519,8 +534,18 @@
     }
 
     const cfg = { totalTime: '5', rules: { stack: true, swapHand7: false, doubleSkip: false, rule07: false, forcedPlay: false } };
-    const COLOR_HEX = { red:'#ef4444', blue:'#3b82f6', green:'#22c55e', yellow:'#eab308', wild:'#111827' };
+    const COLOR_HEX = {
+      red:'#ef4444', blue:'#3b82f6', green:'#22c55e', yellow:'#eab308',
+      pink:'#ec4899', teal:'#14b8a6', purple:'#9333ea', orange:'#f97316',
+      wild:'#111827'
+    };
 
+    function onModeChange() {
+      const mode = document.getElementById('deckModeSelect').value;
+      const pSel = document.getElementById('maxPlayersSelect');
+      if (mode === 'teams') { pSel.value = '4'; pSel.disabled = true; }
+      else { pSel.disabled = false; }
+    }
     function toggleFullscreen() {
       if (!document.fullscreenElement) { document.documentElement.requestFullscreen?.().catch(()=>{}); document.getElementById('fsBtn').textContent = '⛶ Exit'; }
       else { document.exitFullscreen?.().catch(()=>{}); document.getElementById('fsBtn').textContent = '⛶ Full'; }
@@ -531,7 +556,14 @@
     function toggleRule(r) { cfg.rules[r] = !cfg.rules[r]; document.getElementById('r-'+r).classList.toggle('active', cfg.rules[r]); }
     function confirmCreateRoom() {
       closeCreateModal();
-      socket.emit('createRoom', { name: document.getElementById('playerName').value.trim() || 'Host', settings: { ...cfg, maxPlayers: Number(document.getElementById('maxPlayersSelect').value) } });
+      socket.emit('createRoom', {
+        name: document.getElementById('playerName').value.trim() || 'Host',
+        settings: {
+          ...cfg,
+          mode: document.getElementById('deckModeSelect').value,
+          maxPlayers: Number(document.getElementById('maxPlayersSelect').value)
+        }
+      });
     }
     function joinRoom() {
       const roomId = document.getElementById('roomCodeInput').value.trim().toUpperCase();
@@ -539,6 +571,7 @@
       socket.emit('joinRoom', { roomId, name: document.getElementById('playerName').value.trim() || 'Player' });
     }
     function copyInvite() { if (currentState) { navigator.clipboard?.writeText(currentState.roomId).catch(()=>{}); showToast(`Copied ${currentState.roomId}`); } }
+    function swapTeam(targetId) { socket.emit('swapTeam', { targetId }); }
     function startGame() { socket.emit('startGame'); }
     function restartGame() { document.getElementById('leaderboardModal').style.display = 'none'; socket.emit('restartGame'); }
     function passTurn() { socket.emit('passTurn'); }
@@ -548,6 +581,7 @@
     function exitGame() {
       if (confirm('Exit room?')) {
         socket.emit('leaveRoom'); currentState = null;
+        document.body.classList.remove('dark-side');
         document.getElementById('game').style.display = 'none';
         document.getElementById('waitingRoom').style.display = 'none';
         document.getElementById('leaderboardModal').style.display = 'none';
@@ -562,9 +596,9 @@
     }
     function createCardSVG(card) {
       const hex = COLOR_HEX[card.color] || '#111827';
-      const symMap = { skip:'⊘', reverse:'⇄', draw2:'+2', draw4:'+4', wild:'W' };
+      const symMap = { skip:'⊘', skipAll:'⊘⊘', reverse:'⇄', draw1:'+1', draw2:'+2', draw4:'+4', draw5:'+5', flip:'FLIP', wild:'W' };
       const label = symMap[card.value] || card.value;
-      const fs = label.length > 2 ? 26 : 42;
+      const fs = label.length > 2 ? 22 : 40;
       const art = card.color === 'wild'
         ? `<g transform="rotate(24 50 75)"><clipPath id="wo"><ellipse cx="50" cy="75" rx="35" ry="52"/></clipPath><g clip-path="url(#wo)"><rect x="0" y="10" width="50" height="65" fill="#ef4444"/><rect x="50" y="10" width="50" height="65" fill="#3b82f6"/><rect x="0" y="75" width="50" height="65" fill="#22c55e"/><rect x="50" y="75" width="50" height="65" fill="#facc15"/></g></g><text x="50" y="87" text-anchor="middle" fill="#fff" font-size="${fs}" font-weight="900" stroke="#000" stroke-width="2">${label}</text>`
         : `<ellipse cx="50" cy="75" rx="34" ry="51" fill="#fff" transform="rotate(24 50 75)"/><text x="50" y="89" text-anchor="middle" fill="${hex}" font-size="${fs}" font-weight="900">${label}</text>`;
@@ -575,18 +609,22 @@
       if (!state || !state.isMyTurn || !state.topCard) return false;
       if (state.pendingDraw > 0) {
         if (!state.settings?.rules?.stack) return false;
-        if (state.pendingDrawType === 'draw4') return card.value === 'draw4';
-        return card.value === 'draw2' || card.value === 'draw4';
+        if (state.pendingDrawType === 'draw5') return card.value === 'draw5';
+        if (state.pendingDrawType === 'draw4') return card.value === 'draw4' || card.value === 'draw5';
+        if (state.pendingDrawType === 'draw2') return ['draw2','draw4','draw5'].includes(card.value);
+        if (state.pendingDrawType === 'draw1') return ['draw1','draw2','draw4','draw5'].includes(card.value);
+        return false;
       }
       return card.color === 'wild' || card.color === state.activeColor || card.value === state.topCard.value;
     }
 
     function tryPlay(idx, card) {
       if (!currentState || !currentState.isMyTurn) return;
-      if (!canPlay(card, currentState)) return showToast(currentState.pendingDraw > 0 ? `Play ${currentState.pendingDrawType === 'draw4' ? '+4' : '+2 / +4'}!` : "Can't play that!");
+      if (!canPlay(card, currentState)) return showToast("Can't play that!");
       if (card.color === 'wild') {
         pendingWildIndex = idx;
-        document.getElementById('diamondWrap').innerHTML = ['green','yellow','blue','red'].map(c => `<div class="cube-btn" style="background:${COLOR_HEX[c]};" onclick="submitWild('${c}')"></div>`).join('');
+        const cols = currentState.side === 'dark' ? ['pink','teal','purple','orange'] : ['green','yellow','blue','red'];
+        document.getElementById('diamondWrap').innerHTML = cols.map(c => `<div class="cube-btn" style="background:${COLOR_HEX[c]};" onclick="submitWild('${c}')"></div>`).join('');
         document.getElementById('colorModal').style.display = 'flex';
       } else socket.emit('playCard', { cardIndex: idx });
     }
@@ -619,18 +657,21 @@
         if (state.soundEvents.includes('draw4')) triggerSplash('+4!');
       }
 
+      document.body.classList.toggle('dark-side', state.side === 'dark');
       document.getElementById('lobby').style.display = 'none';
       document.getElementById('creatorBadge').style.display = 'none';
       document.getElementById('exitBtn').style.display = 'inline-block';
       const isHost = socket.id === state.hostId;
+      const isTeams = state.settings.mode === 'teams';
 
       if (!state.started && !state.winner) {
         document.getElementById('waitingRoom').style.display = 'flex';
         document.getElementById('game').style.display = 'none';
         document.getElementById('leaderboardModal').style.display = 'none';
         document.getElementById('wrCode').textContent = state.roomId;
+        document.getElementById('wrModeLabel').textContent = state.settings.mode.toUpperCase();
         document.getElementById('wrSpecCount').textContent = state.spectatorCount || 0;
-        document.getElementById('wrMaxP').textContent = state.settings.maxPlayers;
+        document.getElementById('wrSideDesc').textContent = isTeams ? 'Host can swap Team A / Team B players!' : `Share code with up to ${state.settings.maxPlayers} friends.`;
 
         const slotsEl = document.getElementById('wrSlots');
         slotsEl.innerHTML = '';
@@ -638,7 +679,13 @@
           const p = state.players[i];
           const div = document.createElement('div');
           div.className = 'wr-slot';
-          div.innerHTML = p ? `<div class="wr-avatar filled ${i===0?'host':''}">😊</div><div class="wr-name">${p.name}</div>` : `<div class="wr-avatar">👤</div><div class="wr-name">Opponent</div>`;
+          if (p) {
+            const teamHtml = isTeams ? `<div class="team-badge ${p.team}">Team ${p.team}</div>` : '';
+            const swapHtml = (isTeams && isHost) ? `<button class="swap-btn" onclick="swapTeam('${p.id}')">⇄ Swap</button>` : '';
+            div.innerHTML = `<div class="wr-avatar filled ${i===0?'host':''}">😊</div><div class="wr-name">${p.name}</div>${teamHtml}${swapHtml}`;
+          } else {
+            div.innerHTML = `<div class="wr-avatar">👤</div><div class="wr-name">Opponent</div>`;
+          }
           slotsEl.appendChild(div);
         }
         document.getElementById('wrStartBtn').style.display = isHost && state.players.length >= 2 ? 'inline-block' : 'none';
@@ -649,7 +696,6 @@
       document.getElementById('waitingRoom').style.display = 'none';
       document.getElementById('game').style.display = 'flex';
 
-      // SHOW "CAUGHT! +2" BUTTON IF ANY OPPONENT FORGOT TO CALL UNO
       const catchable = state.players.find(p => p.id !== socket.id && p.canBeCaught);
       const cBtn = document.getElementById('catchBtn');
       if (catchable && !state.isSpectator && !state.winner) {
@@ -668,9 +714,10 @@
 
       if (state.winner && state.leaderboard?.length) {
         document.getElementById('leaderboardModal').style.display = 'flex';
+        document.getElementById('lbTitle').textContent = `🏆 ${state.winner} WINS!`;
         document.getElementById('lbList').innerHTML = state.leaderboard.map(r => `
           <div class="lb-row ${r.rank === 1 ? 'rank-1' : ''}">
-            <span>#${r.rank} ${r.name}</span>
+            <span>#${r.rank} ${r.name}${isTeams ? ` (Team ${r.team})` : ''}</span>
             <span>${r.cardCount === 0 ? '🏆 WINNER' : `${r.cardCount} cards`}</span>
           </div>
         `).join('');
@@ -680,7 +727,8 @@
         document.getElementById('leaderboardModal').style.display = 'none';
       }
 
-      document.getElementById('gameModeBadge').textContent = `CLASSIC • ${state.roomId}`;
+      const modeTag = state.settings.mode === 'flip' ? `FLIP (${state.side.toUpperCase()})` : state.settings.mode.toUpperCase();
+      document.getElementById('gameModeBadge').textContent = `${modeTag} • ${state.roomId}`;
       document.getElementById('logText').textContent = state.lastLog;
 
       const col = COLOR_HEX[state.activeColor] || '#38bdf8';
@@ -700,6 +748,7 @@
         const div = document.createElement('div');
         div.className = `opp-seat ${seatOrder[i % seatOrder.length]}`;
         div.dataset.playerId = p.id;
+        const teamDot = isTeams ? ` (${p.team})` : '';
         div.innerHTML = `
           <div class="avatar-ring-wrap">
             <svg class="pfp-timer-svg" viewBox="0 0 60 60">
@@ -708,7 +757,7 @@
             </svg>
             <div class="avatar-box ${p.isTurn ? 'active-turn' : ''}">😊</div>
           </div>
-          <div class="name-tag">${p.name}</div>
+          <div class="name-tag">${p.name}${teamDot}</div>
           <div class="opp-cards-fan">${'<div class="opp-mini-back"></div>'.repeat(Math.min(p.cardCount, 5))}<span class="opp-count-badge">${p.cardCount}</span></div>
         `;
         layer.appendChild(div);
