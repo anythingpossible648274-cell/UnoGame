@@ -34,25 +34,13 @@ function createDeck(mode = 'classic') {
         let dv = lv;
         if (lv === 'draw1') dv = 'draw5';
         if (lv === 'skip') dv = 'skipAll';
-        deck.push({
-          light: { color: lc, value: lv },
-          dark: { color: dc, value: dv }
-        });
-        deck.push({
-          light: { color: lc, value: lv },
-          dark: { color: dc, value: dv }
-        });
+        deck.push({ light: { color: lc, value: lv }, dark: { color: dc, value: dv } });
+        deck.push({ light: { color: lc, value: lv }, dark: { color: dc, value: dv } });
       }
     }
     for (let i = 0; i < 4; i++) {
-      deck.push({
-        light: { color: 'wild', value: 'wild' },
-        dark: { color: 'wild', value: 'wild' }
-      });
-      deck.push({
-        light: { color: 'wild', value: 'draw2' },
-        dark: { color: 'wild', value: 'draw5' }
-      });
+      deck.push({ light: { color: 'wild', value: 'wild' }, dark: { color: 'wild', value: 'wild' } });
+      deck.push({ light: { color: 'wild', value: 'draw2' }, dark: { color: 'wild', value: 'draw5' } });
     }
   } else {
     for (const color of LIGHT_COLORS) {
@@ -117,6 +105,7 @@ function getLeaderboard(room) {
     .map((p, idx) => ({
       rank: idx + 1,
       name: p.name,
+      level: p.level || 1,
       team: p.team,
       cardCount: p.hand.length
     }));
@@ -128,11 +117,7 @@ function finishByLowestCards(roomId, reason) {
   clearTimers(room);
   const lb = getLeaderboard(room);
   const top = lb[0];
-  if (room.settings.mode === 'teams' && top) {
-    room.winner = `Team ${top.team}`;
-  } else {
-    room.winner = top?.name || 'No one';
-  }
+  room.winner = (room.settings.mode === 'teams' && top) ? `Team ${top.team}` : (top?.name || 'No one');
   room.leaderboard = lb;
   room.pendingDraw = 0;
   room.pendingDrawType = null;
@@ -152,10 +137,7 @@ function startTurnTimer(roomId) {
       return;
     }
     room.turnTimeLeft -= 1;
-    io.to(roomId).emit('timerTick', {
-      turnTimeLeft: room.turnTimeLeft,
-      matchTimeLeft: room.matchTimeLeft
-    });
+    io.to(roomId).emit('timerTick', { turnTimeLeft: room.turnTimeLeft, matchTimeLeft: room.matchTimeLeft });
     if (room.turnTimeLeft <= 0) {
       clearInterval(room.turnInterval);
       autoPlayCurrentTurn(roomId);
@@ -271,6 +253,7 @@ function broadcastState(roomId, soundEvents = [], animEvent = null) {
       players: room.players.map((pl, i) => ({
         id: pl.id,
         name: pl.name,
+        level: pl.level || 1,
         team: pl.team,
         cardCount: pl.hand.length,
         isTurn: i === room.currentTurn,
@@ -290,6 +273,7 @@ function broadcastState(roomId, soundEvents = [], animEvent = null) {
       players: room.players.map((pl, i) => ({
         id: pl.id,
         name: pl.name,
+        level: pl.level || 1,
         team: pl.team,
         cardCount: pl.hand.length,
         isTurn: i === room.currentTurn,
@@ -371,7 +355,6 @@ function executePlayCard(roomId, playerId, cardIndex, chosenColor, isAuto = fals
   room.hasDrawnPlayable = false;
   room.activeColor = card.color === 'wild' ? (chosenColor || (room.side === 'dark' ? 'pink' : 'red')) : card.color;
 
-  // TEAM WIN: Kisi bhi EK player ke cards khatam (0) hote hi poori team jeet jayegi!
   if (player.hand.length === 0) {
     clearTimers(room);
     if (room.settings.mode === 'teams') {
@@ -426,7 +409,7 @@ function executePlayCard(roomId, playerId, cardIndex, chosenColor, isAuto = fals
     room.lastLog = `${player.name} played ${rules.doubleSkip ? 'DOUBLE SKIP' : 'SKIP'}!`;
     sounds.push('skip');
   } else if (card.value === 'skipAll') {
-    skip = 0; // Everyone else skipped — same player goes again!
+    skip = 0;
     room.lastLog = `${player.name} played SKIP EVERYONE! Go again!`;
     sounds.push('skip');
   } else if (card.value === 'reverse') {
@@ -559,7 +542,7 @@ function removePlayerFromRoom(socket) {
 }
 
 io.on('connection', (socket) => {
-  socket.on('createRoom', ({ name, settings }) => {
+  socket.on('createRoom', ({ name, level, settings }) => {
     const roomId = Math.random().toString(36).substring(2, 6).toUpperCase();
     const mode = ['classic', 'flip', 'teams'].includes(settings?.mode) ? settings.mode : 'classic';
     const maxPlayers = mode === 'teams' ? 4 : Math.min(5, Math.max(2, Number(settings?.maxPlayers) || 5));
@@ -572,7 +555,7 @@ io.on('connection', (socket) => {
         allowSpectate: settings?.allowSpectate !== false,
         rules: settings?.rules || { stack: true }
       },
-      players: [{ id: socket.id, name: name?.trim() || 'Host', team: 'A', hand: [], calledUno: false, canBeCaught: false }],
+      players: [{ id: socket.id, name: name?.trim() || 'Host', level: Number(level) || 1, team: 'A', hand: [], calledUno: false, canBeCaught: false }],
       spectators: [],
       deck: [],
       discardPile: [],
@@ -597,7 +580,7 @@ io.on('connection', (socket) => {
     broadcastState(roomId, []);
   });
 
-  socket.on('joinRoom', ({ roomId, name }) => {
+  socket.on('joinRoom', ({ roomId, name, level }) => {
     const id = (roomId || '').trim().toUpperCase();
     const room = rooms[id];
     if (!room) return socket.emit('errorMsg', 'Room not found!');
@@ -621,19 +604,18 @@ io.on('connection', (socket) => {
     const assignedTeam = countA <= countB ? 'A' : 'B';
 
     const safeName = name?.trim() || `Player ${room.players.length + 1}`;
-    room.players.push({ id: socket.id, name: safeName, team: assignedTeam, hand: [], calledUno: false, canBeCaught: false });
+    room.players.push({ id: socket.id, name: safeName, level: Number(level) || 1, team: assignedTeam, hand: [], calledUno: false, canBeCaught: false });
     room.lastLog = `${safeName} joined!`;
     socket.join(id);
     socket.data.roomId = id;
     broadcastState(id, []);
   });
 
-  // HOST-ONLY TEAM SWAP IN WAITING ROOM
   socket.on('swapTeam', ({ targetId }) => {
     const roomId = socket.data.roomId;
     const room = rooms[roomId];
     if (!room || room.started || room.settings.mode !== 'teams') return;
-    if (room.players[0]?.id !== socket.id) return; // Host only!
+    if (room.players[0]?.id !== socket.id) return;
     const target = room.players.find(p => p.id === targetId);
     if (!target) return;
     target.team = target.team === 'A' ? 'B' : 'A';
